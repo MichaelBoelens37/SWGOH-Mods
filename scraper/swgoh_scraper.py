@@ -1,4 +1,10 @@
+"""Scrape swgoh.gg's recommended mods for every character.
 
+Run from the repo root (so `shared` is importable):
+    python -m scraper.swgoh_scraper --only chopper,aayla-secura --no-workbook   # quick test
+    python -m scraper.swgoh_scraper --fresh --no-workbook                        # weekly full run
+Cache, checkpoint (scrape_results.json) and log live in scraper/.work/ regardless of cwd.
+"""
 from __future__ import annotations
 
 import argparse
@@ -16,6 +22,10 @@ import requests
 from bs4 import BeautifulSoup
 from openpyxl import load_workbook
 
+from shared.mods import SLOTS as SHARED_SLOTS, STAT_RENAME
+
+WORK_DIR = Path(__file__).resolve().parent / ".work"   # git-ignored; cache, checkpoint, log
+
 BASE = "https://swgoh.gg"
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (personal SWGOH mod reference sheet; low-rate scraper)",
@@ -23,12 +33,9 @@ HEADERS = {
 }
 COLUMNS = ["Character", "Set 1", "Set 2", "Set 3", "Arrow", "Triangle",
            "Circle", "Cross", "Modded", "Avg Speed", "Tags", "Factions"]
-SLOTS = ["Arrow", "Triangle", "Circle", "Cross"]
+SLOTS = [s.capitalize() for s in SHARED_SLOTS]   # swgoh.gg / workbook spelling: "Arrow", ...
 TAG_CATEGORIES = {"Leader"}
 NAME_ALIASES = {"Eigth Brother": "Eighth Brother"}
-STAT_RENAME = {"Critical Damage": "Crit Damage",
-               "Critical Chance": "Crit Chance",
-               "Critical Avoidance": "Crit Avoidance"}
 
 log = logging.getLogger("swgoh")
 
@@ -211,12 +218,18 @@ def classify(res: dict) -> str:
     return "ok"
 
 
+def split_tags(unit: dict) -> tuple[list[str], list[str]]:
+    """(tags, factions): tags = alignment + role (+ Leader); factions = every other site tag."""
+    tags = [unit.get("alignment"), unit.get("role")] + [t for t in unit["site_tags"] if t in TAG_CATEGORIES]
+    facs = [t for t in unit["site_tags"] if t not in TAG_CATEGORIES]
+    return [t for t in tags if t], facs
+
+
 def to_row(unit: dict, res: dict | None) -> dict:
     row = {c: None for c in COLUMNS}
     row["Character"] = unit["name"]
-    tags = [unit.get("alignment"), unit.get("role")] + [t for t in unit["site_tags"] if t in TAG_CATEGORIES]
-    row["Tags"] = ", ".join(t for t in tags if t) or None
-    facs = [t for t in unit["site_tags"] if t not in TAG_CATEGORIES]
+    tags, facs = split_tags(unit)
+    row["Tags"] = ", ".join(tags) or None
     row["Factions"] = ", ".join(facs) or None
     if res and res.get("page_status") == 200:
         sets = res.get("sets") or []
@@ -297,8 +310,8 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--template", default="SWGOH MODS.xlsx")
     ap.add_argument("--out", default="SWGOH_MODS_Completed.xlsx")
-    ap.add_argument("--checkpoint", default="scrape_results.json")
-    ap.add_argument("--cache-dir", default=".swgoh_cache")
+    ap.add_argument("--checkpoint", default=str(WORK_DIR / "scrape_results.json"))
+    ap.add_argument("--cache-dir", default=str(WORK_DIR / "cache"))
     ap.add_argument("--cache-hours", type=float, default=12)
     ap.add_argument("--delay", type=float, default=1.5, help="seconds between requests")
     ap.add_argument("--timeout", type=float, default=30)
@@ -306,14 +319,21 @@ def main() -> None:
     ap.add_argument("--only", help="comma-separated slugs to scrape (testing)")
     ap.add_argument("--retry-failed", action="store_true")
     ap.add_argument("--from-json", help="skip scraping; build workbook from a results JSON")
+    ap.add_argument("--fresh", action="store_true",
+                    help="ignore previous checkpoint results and re-scrape every unit (weekly runs)")
+    ap.add_argument("--no-workbook", action="store_true", help="skip writing the Excel workbook")
     args = ap.parse_args()
 
+    WORK_DIR.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
-                        handlers=[logging.StreamHandler(), logging.FileHandler("scrape.log")])
+                        handlers=[logging.StreamHandler(), logging.FileHandler(WORK_DIR / "scrape.log")])
 
     f = Fetcher(args.delay, args.timeout, args.retries, Path(args.cache_dir), args.cache_hours)
     ckpt = Path(args.from_json or args.checkpoint)
     data = json.loads(ckpt.read_text()) if ckpt.exists() else {"roster": None, "results": {}}
+    if args.fresh and not args.from_json:
+        # Without this, a re-run skips every unit already "ok" and the weekly refresh does nothing.
+        data["results"] = {}
 
     if not args.from_json or not data.get("roster"):
         s1, html = f.get("/characters/")
@@ -339,6 +359,11 @@ def main() -> None:
             log.info("[%d/%d] %-35s %s  %s", i, len(todo), unit["name"], classify(res), res.get("build"))
             ckpt.write_text(json.dumps(data, indent=1))     # checkpoint after every unit
 
+    if args.no_workbook:
+        return
+    if not Path(args.template).exists():
+        log.info("Template %s not found; skipping workbook (results are in %s)", args.template, ckpt)
+        return
     stats = write_workbook(Path(args.template), Path(args.out), data["roster"], data["results"])
     log.info("Workbook written to %s: %s", args.out, stats)
 

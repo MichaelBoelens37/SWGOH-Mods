@@ -13,9 +13,17 @@ Prereqs: Python 3.11+, Node 20+.
 python3 -m venv .venv
 .venv/bin/pip install -r backend/requirements.txt -r scraper/requirements.txt
 npm --prefix frontend install
-cp .env.example .env                     
-cp frontend/.env.example frontend/.env.local
 ```
+
+Create two git-ignored env files:
+
+| File | Contents |
+|---|---|
+| `.env` (repo root) | `MONGODB_URI=mongodb+srv://<user>:<password>@<cluster>.mongodb.net/`<br>`ALLOWED_ORIGINS=http://localhost:5173` |
+| `frontend/.env.local` | `VITE_API_URL=http://localhost:8000` |
+
+`ALLOWED_ORIGINS` and `VITE_API_URL` default to the values above, so locally only `MONGODB_URI` is required.
+Never commit `.env`. `VITE_*` values are built into the public JavaScript, so never put secrets in them.
 
 ```bash
 # terminal 1: API on http://localhost:8000
