@@ -1,0 +1,21 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Secrets — never commit real connection strings
+.env
+.env.local
+
+# Frontend build output / deps
+node_modules/
+dist/
+
+# Scraper working files (cache, checkpoint, logs)
+scraper/.work/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
