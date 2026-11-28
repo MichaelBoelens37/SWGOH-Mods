@@ -86,6 +86,31 @@ to keep it awake (one always-on free service fits in Render's 750 free hours/mon
 Free M0 cluster, database `swgoh`. Network Access allows `0.0.0.0/0` because Render and GitHub Actions have no
 fixed IPs; the credentials in the connection string are the security boundary.
 
+### Data refresh (scraper → loader)
+
+`.github/workflows/scrape.yml` runs the scraper and loader on GitHub Actions (Actions → Weekly scrape →
+Run workflow). It needs the repo **secret** `MONGODB_URI`.
+
+**Status:** manual-only for now. swgoh.gg currently shows a Cloudflare challenge to all scripted traffic, so the
+scraper stops at the first 403 by design (it never tries to get past access controls). The current data was
+loaded from the last spreadsheet export (`scraper/seed_from_xlsx.py`). When access is restored, uncomment the
+`schedule` block in the workflow to run it every Monday.
+
+Same two steps locally (from the repo root, with `MONGODB_URI` in `.env`):
+
+```bash
+.venv/bin/python -m scraper.swgoh_scraper --fresh --no-workbook
+.venv/bin/python -m scraper.load_to_db --dry-run   # preview what would change
+.venv/bin/python -m scraper.load_to_db
+```
+
+The loader only bumps a character's `buildVersion` when its sets or the four primaries change, and writes
+nothing if more than 10% of characters failed to scrape.
+
+**First real scrape after the spreadsheet seed:** the seed's slugs were guessed from names, so empty the
+`characters` collection in Atlas first (Data Explorer → `swgoh.characters` → delete all documents), then load.
+After that, delete `scraper/seed_from_xlsx.py`.
+
 ## Credits
 
 - Data from [swgoh.gg](https://swgoh.gg).
