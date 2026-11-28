@@ -37,7 +37,6 @@ function confirmDelete() {
       class="panel"
       icon="mdi-account-group-outline"
       title="No squads yet"
-      text="Make one for each team you run, like Starkiller, your GAC defense or a raid team."
       action="Create your first squad"
       @action="openNew"
     />

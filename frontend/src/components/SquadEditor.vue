@@ -53,7 +53,7 @@ async function save() {
       </div>
 
       <label id="squad-name-label" class="field-label t-label" for="squad-name">Squad name</label>
-      <v-text-field id="squad-name" v-model="name" placeholder="e.g. Starkiller, Jedi, GAC defense…" :error-messages="nameError" hide-details="auto" class="mb-4" @keyup.enter="canSave && save()" />
+      <v-text-field id="squad-name" v-model="name" placeholder="Default" :error-messages="nameError" hide-details="auto" class="mb-4" @keyup.enter="canSave && save()" />
 
       <div class="narrow">
         <div class="field">
