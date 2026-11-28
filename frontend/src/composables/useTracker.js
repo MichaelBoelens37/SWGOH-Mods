@@ -25,6 +25,7 @@ const modded = ref(new Set()) // slugs modded against the CURRENT build
 const outdated = ref([]) // Outdated objects from the API (build changed since modding)
 const pending = ref(new Set()) // slugs with a save in flight
 const notice = ref(null) // { text, type: 'error' | 'success', retry?: fn }
+const squads = ref([]) // [{ id, name, members: [slug] }] saved in the profile
 
 const filters = reactive({ search: '', status: 'all', set: null, slot: null, primary: null, faction: null, tag: null })
 
@@ -132,7 +133,9 @@ async function loadProfile() {
   // Ask "does it exist?" first (always 200) instead of letting GET /mods answer 404,
   // because every 4xx response shows up as a red error in the browser console.
   if (id && UUID_RE.test(id) && (await api.profileExists(id))) {
-    applyMods(await api.getMods(id))
+    const [mods, sq] = await Promise.all([api.getMods(id), api.getSquads(id)])
+    applyMods(mods)
+    squads.value = sq
     profileId.value = id
     return
   }
@@ -140,6 +143,7 @@ async function loadProfile() {
   storeId(id)
   profileId.value = id
   applyMods({ modded: [], outdated: [] })
+  squads.value = []
 }
 
 async function start() {
@@ -192,7 +196,9 @@ async function loadProfileCode(code) {
       notify("That code doesn't match any checklist.")
       return false
     }
-    applyMods(await api.getMods(id))
+    const [mods, sq] = await Promise.all([api.getMods(id), api.getSquads(id)])
+    applyMods(mods)
+    squads.value = sq
     profileId.value = id
     storeId(id)
     notify('Checklist loaded from that code.', 'success')
@@ -212,10 +218,43 @@ async function copyProfileCode() {
   }
 }
 
+// ---- squads ---------------------------------------------------------------------------------
+const characterBySlug = computed(() => new Map(allCharacters.value.map((c) => [c.slug, c])))
+
+/** Create (no id) or update (with id) a squad. Returns true on success; errors show a message. */
+async function saveSquad({ id, name, members }) {
+  try {
+    if (id) {
+      const saved = await api.updateSquad(profileId.value, id, { name, members })
+      squads.value = squads.value.map((s) => (s.id === id ? saved : s))
+    } else {
+      squads.value = [...squads.value, await api.createSquad(profileId.value, { name, members })]
+    }
+    notify(`Saved squad "${name}".`, 'success')
+    return true
+  } catch (err) {
+    notify(`Couldn't save the squad. ${api.errorMessage(err)}`)
+    return false
+  }
+}
+
+/** Optimistic delete with rollback, like the modded checkboxes. */
+async function removeSquad(squad) {
+  const before = squads.value
+  squads.value = squads.value.filter((s) => s.id !== squad.id)
+  try {
+    await api.deleteSquad(profileId.value, squad.id)
+  } catch (err) {
+    squads.value = before
+    notify(`Couldn't delete "${squad.name}". ${api.errorMessage(err)}`, 'error', () => removeSquad(squad))
+  }
+}
+
 export function useTracker() {
   return {
     phase, fatalError, allCharacters, rows, rowsLoading, meta, profileId, outdated, pending, notice, filters,
     stats, factionOptions, tagOptions, primaryOptions, activeFilterCount,
     statusOf, start, setModded, clearFilters, loadProfileCode, copyProfileCode, notify,
+    squads, characterBySlug, saveSquad, removeSquad,
   }
 }

@@ -52,7 +52,10 @@
   _id: "6f1c0b0e-…",                  // uuid4 string, created by the server
   createdAt: ISODate,
   lastSeenAt: ISODate,
-  modded: { "darth-vader": 2, "aayla-secura": 1 }   // slug -> buildVersion it was modded against
+  modded: { "darth-vader": 2, "aayla-secura": 1 },  // slug -> buildVersion it was modded against
+  squads: [                                         // up to 30; each 1–5 unique, active characters
+    { id: "uuid", name: "Starkiller", members: ["starkiller", "ahsoka-tano", "..."] }
+  ]
 }
 ```
 
@@ -138,6 +141,13 @@ consecutive runs before bumping the version.
 | GET | `/api/profiles/{id}/mods` | — | `200 {"modded":[slug], "outdated":[Outdated]}` (also bumps `lastSeenAt`) | `404` unknown profile |
 | PUT | `/api/profiles/{id}/modded/{slug}` | no body | `200 {"slug":…, "version": n}` — server stamps current `buildVersion` | `404` profile/character; `409` character has no build |
 | DELETE | `/api/profiles/{id}/modded/{slug}` | — | `204` (idempotent; also how a user dismisses an outdated entry) | `404` profile |
+| GET | `/api/profiles/{id}/squads` | — | `200 [Squad]` | `404` profile |
+| POST | `/api/profiles/{id}/squads` | `{name, members}` | `201 Squad` | `404` profile; `409` over 30 squads; `422` name empty/too long, 0 or >5 members, duplicates, unknown character |
+| PUT | `/api/profiles/{id}/squads/{squadId}` | `{name, members}` | `200 Squad` (replaces name + lineup) | `404` profile/squad; `422` as above |
+| DELETE | `/api/profiles/{id}/squads/{squadId}` | — | `204` (idempotent) | `404` profile |
+
+Squad member status (modded / build changed / needs mods) is derived in the browser from the same `GET mods`
+response as the main table, so squads need no extra versioning logic.
 
 Search semantics: all filters AND together. `set=Health` → `{"sets": "Health"}` (array contains).
 `slot=cross&primary=Potency` → `{"primaries.cross": "Potency"}`. `faction`/`tag` → array contains.

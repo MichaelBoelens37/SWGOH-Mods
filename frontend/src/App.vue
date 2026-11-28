@@ -8,10 +8,11 @@ import FilterPanel from './components/FilterPanel.vue'
 import CharacterTable from './components/CharacterTable.vue'
 import CharacterCards from './components/CharacterCards.vue'
 import UpdatedRecs from './components/UpdatedRecs.vue'
+import SquadsView from './components/SquadsView.vue'
 import WakeOverlay from './components/WakeOverlay.vue'
 import { useTracker } from './composables/useTracker'
 
-const { phase, meta, notice, stats, start } = useTracker()
+const { phase, meta, notice, stats, squads, start } = useTracker()
 const { smAndDown } = useDisplay()
 const tab = ref('all')
 
@@ -44,10 +45,14 @@ const lastUpdated = computed(() =>
         <StatCards @review="tab = 'updated'" />
 
         <v-tabs v-model="tab" class="tabs" height="44" slider-color="primary" :grow="smAndDown">
-          <v-tab value="all" class="tab">All characters</v-tab>
+          <v-tab value="all" class="tab">{{ smAndDown ? 'Characters' : 'All characters' }}</v-tab>
           <v-tab value="updated" class="tab tab-updated">
-            {{ smAndDown ? 'Updated recs' : 'Updated recommendations' }}
+            {{ smAndDown ? 'Updated' : 'Updated recommendations' }}
             <span v-if="stats.outdated" class="badge">{{ stats.outdated }}</span>
+          </v-tab>
+          <v-tab value="squads" class="tab">
+            Squads
+            <span v-if="squads.length" class="count">{{ squads.length }}</span>
           </v-tab>
         </v-tabs>
 
@@ -56,7 +61,8 @@ const lastUpdated = computed(() =>
           <CharacterCards v-if="smAndDown" />
           <CharacterTable v-else />
         </template>
-        <UpdatedRecs v-else @browse="tab = 'all'" />
+        <UpdatedRecs v-else-if="tab === 'updated'" @browse="tab = 'all'" />
+        <SquadsView v-else />
       </div>
 
       <footer v-if="phase === 'ready'" class="footer t-small text-muted">
@@ -89,6 +95,7 @@ const lastUpdated = computed(() =>
 .tab-updated.v-tab--selected { color: var(--c-updated) !important; }
 .tabs :deep(.v-tab--selected.tab-updated .v-tab__slider) { background: var(--c-updated); }
 .badge { margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--c-updated); color: #03121a; font-size: 12px; line-height: 18px; box-shadow: 0 0 8px rgba(245, 184, 65, 0.5); }
+.count { margin-left: 8px; padding: 0 7px; border-radius: 999px; background: var(--c-raised); border: 1px solid var(--c-border-strong); color: var(--c-text-2); font-size: 12px; line-height: 16px; }
 .footer { text-align: center; padding: 20px 16px 32px; }
 .footer a { color: var(--c-text-2); }
 .notice :deep(.v-snackbar__wrapper) { background: var(--c-raised); border: 1px solid var(--c-border-strong); border-radius: 12px; color: var(--c-text); }

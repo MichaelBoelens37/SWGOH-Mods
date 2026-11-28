@@ -20,6 +20,12 @@ export const markModded = (profileId, slug) =>
   api.put(`/api/profiles/${enc(profileId)}/modded/${enc(slug)}`).then((r) => r.data)
 export const unmarkModded = (profileId, slug) => api.delete(`/api/profiles/${enc(profileId)}/modded/${enc(slug)}`)
 
+const squadsUrl = (profileId, squadId) => `/api/profiles/${enc(profileId)}/squads${squadId ? `/${enc(squadId)}` : ''}`
+export const getSquads = (profileId) => api.get(squadsUrl(profileId)).then((r) => r.data)
+export const createSquad = (profileId, squad) => api.post(squadsUrl(profileId), squad).then((r) => r.data)
+export const updateSquad = (profileId, id, squad) => api.put(squadsUrl(profileId, id), squad).then((r) => r.data)
+export const deleteSquad = (profileId, id) => api.delete(squadsUrl(profileId, id))
+
 /** HTTP status of a failed request, or null for network errors/timeouts. */
 export const statusOf = (err) => err?.response?.status ?? null
 
