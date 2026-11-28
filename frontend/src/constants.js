@@ -4,7 +4,11 @@
 
 export const SLOTS = ['arrow', 'triangle', 'circle', 'cross']
 
-export const VALID_SETS = ['Health', 'Defense', 'Crit Damage', 'Crit Chance', 'Tenacity', 'Offense', 'Potency', 'Speed']
+// All six slots (for describing a mod you own). Square and diamond primaries are fixed in-game.
+export const ALL_SLOTS = ['square', 'arrow', 'diamond', 'triangle', 'circle', 'cross']
+export const FIXED_PRIMARIES = { square: 'Offense', diamond: 'Defense' }
+
+export const VALID_SETS =['Health', 'Defense', 'Crit Damage', 'Crit Chance', 'Tenacity', 'Offense', 'Potency', 'Speed']
 
 export const VALID_PRIMARIES = {
   arrow: ['Speed', 'Accuracy', 'Crit Avoidance', 'Health', 'Protection', 'Offense', 'Defense'],

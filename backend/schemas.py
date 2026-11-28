@@ -3,9 +3,11 @@ or `_id`), (2) serialize datetimes to ISO strings, and (3) document the API at /
 Field names are camelCase because that's what the JavaScript frontend reads.
 """
 from datetime import datetime, timezone
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field, StringConstraints
+
+from shared.mods import ALL_SLOTS, VALID_SETS
 
 # Mongo stores UTC but returns timezone-less datetimes. Serialized as-is ("2026-11-27T22:12:59"),
 # JavaScript's Date would read them as LOCAL time. Tagging them UTC makes the JSON end in "Z".
@@ -86,3 +88,53 @@ class SquadIn(BaseModel):
 
 class Squad(SquadIn):
     id: str
+
+
+class SquadOrder(BaseModel):
+    """New priority order: every squad id once, most important first."""
+    ids: Annotated[list[str], Field(max_length=100)]
+
+
+# ---- mod advisor -----------------------------------------------------------------------------
+class AdvisorRequest(BaseModel):
+    """A mod the player owns. set/slot/primary are required; dots, color and Speed sharpen the advice."""
+    set: Literal[tuple(VALID_SETS)]
+    slot: Literal[tuple(ALL_SLOTS)]
+    primary: Annotated[str, StringConstraints(max_length=40)]
+    dots: Annotated[int, Field(ge=1, le=6)] | None = None
+    color: Literal["grey", "green", "blue", "purple", "gold"] | None = None
+    speed: Annotated[int, Field(ge=0, le=40)] | None = None  # Speed secondary (0 = it has none)
+
+
+class Candidate(BaseModel):
+    slug: str
+    name: str
+    squad: str
+    squadRank: int
+    status: Literal["needs", "outdated", "modded"]
+    alsoIn: list[str]
+
+
+class OtherCharacter(BaseModel):
+    slug: str
+    name: str
+
+
+class ModQuality(BaseModel):
+    score: int  # 0-100
+    label: Literal["excellent", "good", "decent", "weak"]
+
+
+class Advice(BaseModel):
+    verdict: Literal["equip", "compare", "sell"]
+    pick: str  # slug of a candidate, or "" when nobody should get it
+    headline: str
+    reasons: list[str]
+    tip: str
+    quality: ModQuality
+
+
+class AdvisorResponse(BaseModel):
+    candidates: list[Candidate]   # squad members whose build wants this mod, in priority order
+    others: list[OtherCharacter]  # characters outside any squad who could use it
+    advice: Advice

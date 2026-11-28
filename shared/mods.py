@@ -18,6 +18,18 @@ VALID_PRIMARIES = {
     "cross": ["Potency", "Tenacity", "Health", "Protection", "Offense", "Defense"],
 }
 
+# All six mod slots, in the in-game order. Square and diamond always roll the same primary.
+ALL_SLOTS = ["square", "arrow", "diamond", "triangle", "circle", "cross"]
+FIXED_PRIMARIES = {"square": "Offense", "diamond": "Defense"}
+
+
+def primaries_for_slot(slot: str) -> list[str]:
+    """Every primary a mod in this slot can have (used to validate a mod someone describes)."""
+    if slot in FIXED_PRIMARIES:
+        return [FIXED_PRIMARIES[slot]]
+    return VALID_PRIMARIES.get(slot, [])
+
+
 # swgoh.gg says "Critical …"; the app (and the old spreadsheet) says "Crit …".
 STAT_RENAME = {
     "Critical Damage": "Crit Damage",

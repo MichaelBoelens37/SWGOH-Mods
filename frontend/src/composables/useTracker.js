@@ -250,11 +250,28 @@ async function removeSquad(squad) {
   }
 }
 
+/** Move a squad up (-1) or down (+1) in priority. Optimistic, rolls back on failure. */
+async function moveSquad(squad, delta) {
+  const before = squads.value
+  const i = before.findIndex((s) => s.id === squad.id)
+  const j = i + delta
+  if (i < 0 || j < 0 || j >= before.length) return
+  const next = [...before]
+  ;[next[i], next[j]] = [next[j], next[i]]
+  squads.value = next
+  try {
+    await api.reorderSquads(profileId.value, next.map((s) => s.id))
+  } catch (err) {
+    squads.value = before
+    notify(`Couldn't change the order. ${api.errorMessage(err)}`, 'error', () => moveSquad(squad, delta))
+  }
+}
+
 export function useTracker() {
   return {
     phase, fatalError, allCharacters, rows, rowsLoading, meta, profileId, outdated, pending, notice, filters,
     stats, factionOptions, tagOptions, primaryOptions, activeFilterCount,
     statusOf, start, setModded, clearFilters, loadProfileCode, copyProfileCode, notify,
-    squads, characterBySlug, saveSquad, removeSquad,
+    squads, characterBySlug, saveSquad, removeSquad, moveSquad,
   }
 }

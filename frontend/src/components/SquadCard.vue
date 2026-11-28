@@ -8,9 +8,13 @@ import SlotIcon from './SlotIcon.vue'
 import { SLOTS, groupSets } from '../constants'
 import { useTracker } from '../composables/useTracker'
 
-const props = defineProps({ squad: { type: Object, required: true } })
+const props = defineProps({
+  squad: { type: Object, required: true },
+  rank: { type: Number, required: true }, // 1 = highest priority
+  total: { type: Number, required: true }, // how many squads there are
+})
 const emit = defineEmits(['edit', 'delete'])
-const { characterBySlug, statusOf, setModded, pending } = useTracker()
+const { characterBySlug, statusOf, setModded, pending, moveSquad } = useTracker()
 
 const STATUS = {
   checked: { label: 'Modded', cls: 'st-done' },
@@ -29,25 +33,32 @@ const members = computed(() =>
 )
 const done = computed(() => members.value.filter((m) => m.state === 'checked').length)
 const changed = computed(() => members.value.filter((m) => m.state === 'outdated').length)
-const total = computed(() => members.value.length)
+const size = computed(() => members.value.length)
 
 const toggle = (m) => setModded(m.slug, m.c.name, m.state === 'unchecked')
 </script>
 
 <template>
-  <article class="squad panel" :class="{ complete: done === total }">
+  <article class="squad panel" :class="{ complete: done === size }">
     <header class="head">
       <div class="title">
+        <v-tooltip :text="`Priority #${rank}: the mod advisor fills higher-priority squads first`">
+          <template #activator="{ props: tip }">
+            <span v-bind="tip" class="rank" :class="{ top: rank === 1 }" tabindex="0">#{{ rank }}</span>
+          </template>
+        </v-tooltip>
         <h3 class="name">{{ squad.name }}</h3>
-        <div class="progress" :aria-label="`${done} of ${total} modded`">
+        <div class="progress" :aria-label="`${done} of ${size} modded`">
           <span v-for="m in members" :key="m.slug" class="seg" :class="m.cls" />
         </div>
-        <span class="t-label" :class="done === total ? 'text-primary-strong' : 'text-2'">
-          {{ done === total ? 'Fully modded' : `${done} / ${total} modded` }}
+        <span class="t-label" :class="done === size ? 'text-primary-strong' : 'text-2'">
+          {{ done === size ? 'Fully modded' : `${done} / ${size} modded` }}
         </span>
         <span v-if="changed" class="t-label text-updated">{{ changed }} build{{ changed === 1 ? '' : 's' }} changed</span>
       </div>
       <div class="actions">
+        <v-btn icon="mdi-chevron-up" size="small" variant="text" :disabled="rank === 1" :aria-label="`Raise ${squad.name}'s priority`" @click="moveSquad(squad, -1)" />
+        <v-btn icon="mdi-chevron-down" size="small" variant="text" :disabled="rank === total" :aria-label="`Lower ${squad.name}'s priority`" @click="moveSquad(squad, 1)" />
         <v-btn icon="mdi-pencil-outline" size="small" variant="text" :aria-label="`Edit ${squad.name}`" @click="emit('edit', squad)" />
         <v-btn icon="mdi-delete-outline" size="small" variant="text" :aria-label="`Delete ${squad.name}`" @click="emit('delete', squad)" />
       </div>
@@ -84,6 +95,11 @@ const toggle = (m) => setModded(m.slug, m.c.name, m.state === 'unchecked')
 .squad.complete { box-shadow: inset 0 2px 0 var(--c-primary), var(--shadow-panel); }
 .head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .title { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
+.rank {
+  font-family: var(--font-display); font-weight: 700; font-size: 13px; padding: 2px 8px; border-radius: 6px;
+  color: var(--c-text-2); background: var(--c-raised); border: 1px solid var(--c-border-strong);
+}
+.rank.top { color: #03121a; background: var(--c-updated); border-color: var(--c-updated); box-shadow: var(--glow-updated); }
 .name { font-family: var(--font-display); font-weight: 600; font-size: 18px; letter-spacing: 0.02em; }
 .progress { display: flex; gap: 3px; }
 .seg { width: 18px; height: 6px; border-radius: 3px; background: var(--c-raised); }

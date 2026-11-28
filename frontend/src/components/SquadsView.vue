@@ -2,6 +2,7 @@
 // The Squads tab: list of squads + the create/edit dialog + a delete confirmation.
 import { computed, ref } from 'vue'
 import SquadCard from './SquadCard.vue'
+import ModAdvisor from './ModAdvisor.vue'
 import SquadEditor from './SquadEditor.vue'
 import EmptyState from './EmptyState.vue'
 import { useTracker } from '../composables/useTracker'
@@ -24,12 +25,13 @@ function confirmDelete() {
 
 <template>
   <section aria-label="Squads">
+    <ModAdvisor />
     <div class="intro">
       <v-btn v-if="squads.length" color="primary" variant="flat" prepend-icon="mdi-plus" @click="openNew">New squad</v-btn>
     </div>
 
     <div v-if="squads.length" class="list">
-      <SquadCard v-for="s in squads" :key="s.id" :squad="s" @edit="openEdit" @delete="confirming = $event" />
+      <SquadCard v-for="(s, i) in squads" :key="s.id" :squad="s" :rank="i + 1" :total="squads.length" @edit="openEdit" @delete="confirming = $event" />
     </div>
     <EmptyState
       v-else

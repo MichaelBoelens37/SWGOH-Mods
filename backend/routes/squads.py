@@ -3,6 +3,9 @@
 Stored as `profile.squads = [{id, name, members: [slug, ...]}]`. Only the lineup is stored; whether each
 member is modded / outdated / not modded is derived from the profile's `modded` map, exactly like the
 main character list, so squads automatically follow build changes.
+
+The ORDER of the array is the squad's priority (index 0 = #1, most important). The mod advisor uses it
+to decide who gets a mod first.
 """
 from uuid import UUID, uuid4
 
@@ -10,7 +13,7 @@ from fastapi import APIRouter, Depends, HTTPException, Path, Response
 
 from backend.db import get_db
 from backend.routes.profiles import require_profile
-from backend.schemas import Squad, SquadIn
+from backend.schemas import Squad, SquadIn, SquadOrder
 
 router = APIRouter(prefix="/api/profiles/{profile_id}/squads")
 
@@ -46,6 +49,20 @@ def create_squad(body: SquadIn, profile_id: UUID, db=Depends(get_db)):
     squad = {"id": str(uuid4()), "name": body.name, "members": body.members}
     db.profiles.update_one({"_id": profile["_id"]}, {"$push": {"squads": squad}})
     return to_squad(squad)
+
+
+# Registered BEFORE "/{squad_id}" on purpose: FastAPI tries routes in order and doesn't fall through after
+# a validation error, so "order" must not reach the squad-id route first.
+@router.put("/order", response_model=list[Squad])
+def reorder_squads(body: SquadOrder, profile_id: UUID, db=Depends(get_db)):
+    """Set squad priority. `ids` must list every squad exactly once, most important first."""
+    profile = require_profile(db, profile_id)
+    by_id = {s["id"]: s for s in profile.get("squads") or []}
+    if sorted(body.ids) != sorted(by_id):
+        raise HTTPException(422, "ids must contain each of your squads exactly once")
+    ordered = [by_id[i] for i in body.ids]
+    db.profiles.update_one({"_id": profile["_id"]}, {"$set": {"squads": ordered}})
+    return [to_squad(s) for s in ordered]
 
 
 @router.put("/{squad_id}", response_model=Squad)

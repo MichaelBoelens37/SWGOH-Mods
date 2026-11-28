@@ -10,7 +10,8 @@ Shows recommended mods for every Star Wars: Galaxy of Heroes character based on 
 - **Search by mod:** filter by set, by slot + primary, by faction and by role; name search is instant.
 - **Modded checklist:** check off characters you've modded. No account needed; your checklist is tied to an anonymous profile code you can copy to another device.
 - **Updated recommendations:** when a build changes after you modded a character, it moves to its own tab showing *old → new* with the differences highlighted. Mark it re-modded or dismiss it.
-- **Squads:** save lineups of up to 5 characters and see each squad's progress plus exactly which mods every member still needs.
+- **Squads:** save lineups of up to 5 characters and see each squad's progress plus exactly which mods every member still needs. Rank squads by priority (#1 = most important).
+- **Mod advisor:** describe a mod you own and it tells you who in your squads should get it (highest priority first), or whether to compare it with what they already wear, or sell it.
 - Works on phones (card layout + filter sheet) and shows a friendly screen while the free-tier server wakes up.
 
 **Version tracking.** Only the mod sets and the four primaries define a *build*. Each character has a `buildVersion` that
@@ -69,10 +70,10 @@ All Python runs from the repo root as modules (`python -m scraper.load_to_db`, `
 .venv/bin/python -m pytest
 ```
 
-79 tests: the build fingerprint rules, every row of the loader's change-detection table (including the abort
-guard and "speed changes are not a build change"), and every API route and error case, including squad
-validation and one profile not being able to edit another's squads. Tests use
-[mongomock](https://github.com/mongomock/mongomock), so they never touch Atlas.
+110 tests: the build fingerprint rules, every row of the loader's change-detection table (including the abort
+guard and "speed changes are not a build change"), every API route and error case (including squad validation,
+priority order, and one profile not being able to edit another's squads), and the mod advisor's matching, quality
+rating and advice rules. Tests use [mongomock](https://github.com/mongomock/mongomock), so they never touch Atlas.
 
 ## Data refresh
 

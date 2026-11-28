@@ -103,6 +103,23 @@ def test_squad_limit(client, pid, db):
     assert create(client, pid).status_code == 409
 
 
+def test_reorder_sets_priority(client, pid):
+    a = create(client, pid, name="A", members=["rey"]).json()["id"]
+    b = create(client, pid, name="B", members=["starkiller"]).json()["id"]
+    c = create(client, pid, name="C", members=["darth-vader"]).json()["id"]
+    r = client.put(url(pid, "order"), json={"ids": [c, a, b]})
+    assert r.status_code == 200 and [s["name"] for s in r.json()] == ["C", "A", "B"]
+    assert [s["name"] for s in client.get(url(pid)).json()] == ["C", "A", "B"]
+
+
+@pytest.mark.parametrize("ids", [lambda a, b: [a], lambda a, b: [a, b, b], lambda a, b: [a, "nope"], lambda a, b: []])
+def test_reorder_must_list_every_squad_once(client, pid, ids):
+    a = create(client, pid, name="A", members=["rey"]).json()["id"]
+    b = create(client, pid, name="B", members=["starkiller"]).json()["id"]
+    assert client.put(url(pid, "order"), json={"ids": ids(a, b)}).status_code == 422
+    assert [s["name"] for s in client.get(url(pid)).json()] == ["A", "B"]
+
+
 def test_profiles_cannot_edit_each_others_squads(client, pid):
     other = client.post("/api/profiles").json()["id"]
     sid = create(client, pid).json()["id"]

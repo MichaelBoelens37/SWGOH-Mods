@@ -55,7 +55,7 @@
   modded: { "darth-vader": 2, "aayla-secura": 1 },  // slug -> buildVersion it was modded against
   squads: [                                         // up to 30; each 1–5 unique, active characters
     { id: "uuid", name: "Starkiller", members: ["starkiller", "ahsoka-tano", "..."] }
-  ]
+  ]                                                 // array order = priority (index 0 = #1)
 }
 ```
 
@@ -146,8 +146,18 @@ consecutive runs before bumping the version.
 | PUT | `/api/profiles/{id}/squads/{squadId}` | `{name, members}` | `200 Squad` (replaces name + lineup) | `404` profile/squad; `422` as above |
 | DELETE | `/api/profiles/{id}/squads/{squadId}` | — | `204` (idempotent) | `404` profile |
 
+| PUT | `/api/profiles/{id}/squads/order` | `{ids}` | `200 [Squad]` in the new order | `404` profile; `422` ids aren't exactly the profile's squads |
+| POST | `/api/profiles/{id}/advisor` | `{set, slot, primary, dots?, color?, speed?}` | `200 {candidates, others, advice}` | `404` profile; `422` invalid mod (e.g. primary impossible for slot) |
+
 Squad member status (modded / build changed / needs mods) is derived in the browser from the same `GET mods`
 response as the main table, so squads need no extra versioning logic.
+
+**Mod advisor (rule-based, no external AI).** `backend/advisor.py` matches the mod against squad members'
+recommended builds - same set, and the same primary for the four variable slots; square/diamond primaries are
+fixed - in squad-priority order. It rates the mod 0-100 from dots, color and Speed secondary (a Speed-primary
+arrow counts as fast), then writes the advice: **equip** on the highest-priority member who needs it (a weak mod
+is a placeholder), **compare** if everyone who uses it is already modded, or **sell** if it's weak and nobody needs
+it or no squad uses it at all.
 
 Search semantics: all filters AND together. `set=Health` → `{"sets": "Health"}` (array contains).
 `slot=cross&primary=Potency` → `{"primaries.cross": "Potency"}`. `faction`/`tag` → array contains.

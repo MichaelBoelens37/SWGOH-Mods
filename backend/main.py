@@ -12,7 +12,7 @@ from pymongo.errors import PyMongoError
 
 from backend.config import ALLOWED_ORIGINS
 from backend.db import lifespan
-from backend.routes import characters, profiles, squads
+from backend.routes import advisor, characters, profiles, squads
 
 log = logging.getLogger("api")
 
@@ -45,3 +45,4 @@ def health() -> dict:
 app.include_router(characters.router)
 app.include_router(profiles.router)
 app.include_router(squads.router)
+app.include_router(advisor.router)
