@@ -25,7 +25,6 @@ function confirmDelete() {
 <template>
   <section aria-label="Squads">
     <div class="intro">
-      <p class="text-2">Group up to 5 characters into a squad to see at a glance who still needs mods, and which ones.</p>
       <v-btn v-if="squads.length" color="primary" variant="flat" prepend-icon="mdi-plus" @click="openNew">New squad</v-btn>
     </div>
 
