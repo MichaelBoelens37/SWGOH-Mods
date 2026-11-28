@@ -34,11 +34,11 @@ const items = computed(() =>
 const full = computed(() => members.value.length >= MAX)
 const itemProps = (item) => ({ subtitle: item.subtitle, disabled: full.value && !members.value.includes(item.value) })
 const nameError = computed(() => (name.value.trim().length > 40 ? 'Keep it under 40 characters' : ''))
-const canSave = computed(() => name.value.trim() && !nameError.value && members.value.length >= 1 && members.value.length <= MAX)
+const canSave = computed(() => !nameError.value && members.value.length >= 1 && members.value.length <= MAX)
 
 async function save() {
   saving.value = true
-  const ok = await saveSquad({ id: props.squad?.id, name: name.value.trim(), members: members.value })
+  const ok = await saveSquad({ id: props.squad?.id, name: name.value.trim() || 'Default', members: members.value })
   saving.value = false
   if (ok) open.value = false
 }
@@ -84,7 +84,7 @@ async function save() {
         :menu-props="{ maxHeight: 320 }"
         no-data-text="No characters match those filters"
       />
-      <p class="t-small text-muted mt-2">Up to {{ MAX }} characters, like a GAC or Territory Wars squad. Pick them in any order.</p>
+      <p class="t-small text-muted mt-2">Up to {{ MAX }} characters</p>
       <p v-if="members.some((s) => !characterBySlug.get(s)?.hasBuild)" class="t-small text-muted">
         Characters without build data on swgoh.gg will show "No build data yet".
       </p>
