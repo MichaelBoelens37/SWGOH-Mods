@@ -43,4 +43,38 @@ npm --prefix frontend run dev
 All Python runs from the repo root as modules (`python -m scraper.load_to_db`, `backend.main:app`) so the
 `shared/` package is importable everywhere.
 
-Data from [swgoh.gg](https://swgoh.gg).
+## Deployment
+
+### Backend (Render web service)
+
+| Setting | Value |
+|---|---|
+| Language | Python 3 |
+| Branch | `main` (auto-deploys on every push) |
+| Root Directory | *(blank: repo root, so `shared/` is importable)* |
+| Build Command | `pip install -r backend/requirements.txt` |
+| Start Command | `uvicorn backend.main:app --host 0.0.0.0 --port $PORT` |
+| Health Check Path | `/api/health` |
+| Instance Type | Free |
+
+Environment variables (set in Render, never committed):
+
+| Variable | Value |
+|---|---|
+| `MONGODB_URI` | Atlas connection string |
+| `ALLOWED_ORIGINS` | Comma-separated frontend origins, e.g. `http://localhost:5173,https://<user>.github.io` |
+| `PYTHON_VERSION` | `3.12.10` |
+
+The free instance sleeps after 15 minutes idle. A cron-job.org job requests `/api/health` every 10 minutes
+to keep it awake (one always-on free service fits in Render's 750 free hours/month).
+
+### Database (MongoDB Atlas)
+
+Free M0 cluster, database `swgoh`. Network Access allows `0.0.0.0/0` because Render and GitHub Actions have no
+fixed IPs; the credentials in the connection string are the security boundary.
+
+## Credits
+
+- Data from [swgoh.gg](https://swgoh.gg).
+- Logo adapted from the "Ewok" icon by **Sensible World**, via [Icon-Icons](https://icon-icons.com).
+- Fan project, not affiliated with EA, Capital Games or Lucasfilm.

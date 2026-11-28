@@ -1,0 +1,78 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128" role="img" aria-label="Mod Tracker logo">
+  <!-- Critter adapted from the "Ewok" icon by Sensible World (Icon-Icons). -->
+  <defs>
+    <!-- gold bevel: bright top-left to deep bottom-right -->
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FFF3C4"/>
+      <stop offset="0.28" stop-color="#F5CE5A"/>
+      <stop offset="0.62" stop-color="#C9932C"/>
+      <stop offset="1" stop-color="#7A5216"/>
+    </linearGradient>
+    <linearGradient id="goldEdge" x1="1" y1="1" x2="0" y2="0">
+      <stop offset="0" stop-color="#FFE7A0"/>
+      <stop offset="1" stop-color="#8A5F1A"/>
+    </linearGradient>
+    <!-- green core: bright glow behind the face fading to deep green -->
+    <radialGradient id="core" gradientUnits="userSpaceOnUse" cx="64" cy="60" r="52">
+      <stop offset="0" stop-color="#A8E987"/>
+      <stop offset="0.38" stop-color="#4FAF4A"/>
+      <stop offset="0.75" stop-color="#1E6B2A"/>
+      <stop offset="1" stop-color="#0C3516"/>
+    </radialGradient>
+    <filter id="lift" x="-20%" y="-20%" width="140%" height="140%">
+      <feDropShadow dx="0" dy="1.6" stdDeviation="1.8" flood-color="#061a0b" flood-opacity="0.6"/>
+    </filter>
+    <filter id="shine" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur stdDeviation="0.8" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Frame: gold bevel, dark inner line, green core -->
+  <rect x="22" y="22" width="84" height="84" rx="9" transform="rotate(45 64 64)" fill="url(#gold)"/>
+  <rect x="25.5" y="25.5" width="77" height="77" rx="7.5" transform="rotate(45 64 64)" fill="none" stroke="url(#goldEdge)" stroke-width="1.2"/>
+  <rect x="28" y="28" width="72" height="72" rx="6.5" transform="rotate(45 64 64)" fill="#3A2808"/>
+  <rect x="29.5" y="29.5" width="69" height="69" rx="5.5" transform="rotate(45 64 64)" fill="url(#core)"/>
+  <!-- soft inner shadow along the rim -->
+  <rect x="29.5" y="29.5" width="69" height="69" rx="5.5" transform="rotate(45 64 64)" fill="none" stroke="#0A2A10" stroke-opacity="0.55" stroke-width="3"/>
+
+  <!-- Gold studs at the four tips -->
+  <g fill="#FFF3C4" stroke="#8A5F1A" stroke-width="0.8" filter="url(#shine)">
+    <path d="M64 9.2 L67 12.2 L64 15.2 L61 12.2 Z"/>
+    <path d="M64 112.8 L67 115.8 L64 118.8 L61 115.8 Z"/>
+    <path d="M9.2 64 L12.2 61 L15.2 64 L12.2 67 Z"/>
+    <path d="M112.8 64 L115.8 61 L118.8 64 L115.8 67 Z"/>
+  </g>
+
+  <!-- Hooded critter, drawn in the source icon's 434x512 space and scaled into the core -->
+  <g transform="translate(38.4 34.3) scale(0.118)" filter="url(#lift)">
+    <!-- ears (behind the hood) -->
+    <circle cx="52" cy="72" r="50" fill="#C49763"/>
+    <circle cx="58" cy="78" r="28" fill="#A47648"/>
+    <circle cx="382" cy="72" r="50" fill="#C49763"/>
+    <circle cx="376" cy="78" r="28" fill="#A47648"/>
+    <!-- hood: round top, tapering sides, three-point hem -->
+    <path d="M62 512 L0 217 A217 217 0 0 1 434 217 L372 512 L284 462 L217 512 L150 462 Z" fill="#C8641F"/>
+    <!-- subtle shade on the lower hood -->
+    <path d="M30 360 L62 512 L150 462 L217 512 L284 462 L372 512 L404 360 Q217 470 30 360 Z" fill="#A9511A" opacity="0.45"/>
+    <!-- face + side tufts -->
+    <circle cx="217" cy="268" r="152" fill="#C49763"/>
+    <path d="M82 236 L28 282 L76 292 L34 330 L84 336 L52 376 L132 372 Z" fill="#C49763"/>
+    <path d="M352 236 L406 282 L358 292 L400 330 L350 336 L382 376 L302 372 Z" fill="#C49763"/>
+    <!-- eyes -->
+    <circle cx="148" cy="242" r="25" fill="#2E2E2E"/>
+    <circle cx="286" cy="242" r="25" fill="#2E2E2E"/>
+    <circle cx="156" cy="234" r="7" fill="#FFFFFF" opacity="0.85"/>
+    <circle cx="294" cy="234" r="7" fill="#FFFFFF" opacity="0.85"/>
+    <!-- nose -->
+    <path d="M178 252 Q217 230 256 252 Q254 270 232 273 L202 273 Q180 270 178 252 Z" fill="#4F3A1C"/>
+    <!-- grin + two teeth -->
+    <rect x="156" y="310" width="122" height="34" rx="17" fill="#2E2E2E"/>
+    <rect x="180" y="324" width="24" height="18" rx="3" fill="#FFFFFF"/>
+    <rect x="228" y="324" width="24" height="18" rx="3" fill="#FFFFFF"/>
+    <!-- stitched circuit on the hood -->
+    <path d="M244 0 L217 36 L190 80 L286 80 L268 122" fill="none" stroke="#8B5536" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/>
+    <circle cx="217" cy="36" r="13" fill="#8B5536"/>
+    <circle cx="234" cy="80" r="13" fill="#8B5536"/>
+  </g>
+</svg>

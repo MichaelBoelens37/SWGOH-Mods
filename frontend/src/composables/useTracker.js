@@ -1,0 +1,220 @@
+/**
+ * All app state + actions in one place (no Pinia needed at this size).
+ *
+ * App.vue calls useTracker() and passes pieces down as props; children emit events back up.
+ * The state lives at module level, so every caller shares the same refs.
+ *
+ * Server is the source of truth for "modded vs outdated": we only remember the profile id
+ * (localStorage) and render what GET /mods returns, updating optimistically on clicks.
+ */
+import { computed, reactive, ref, watch } from 'vue'
+import * as api from '../api'
+import { VALID_PRIMARIES } from '../constants'
+
+const STORAGE_KEY = 'swgoh-mod-tracker.profileId'
+
+// ---- state ----------------------------------------------------------------------------------
+const phase = ref('waking') // waking -> loading -> ready | error
+const fatalError = ref('')
+const allCharacters = ref([]) // every active character (for stats + filter options)
+const serverRows = ref([]) // result of the current server-side filters
+const rowsLoading = ref(false)
+const meta = ref(null)
+const profileId = ref(null)
+const modded = ref(new Set()) // slugs modded against the CURRENT build
+const outdated = ref([]) // Outdated objects from the API (build changed since modding)
+const pending = ref(new Set()) // slugs with a save in flight
+const notice = ref(null) // { text, type: 'error' | 'success', retry?: fn }
+
+const filters = reactive({ search: '', status: 'all', set: null, slot: null, primary: null, faction: null, tag: null })
+
+// ---- helpers --------------------------------------------------------------------------------
+function readStoredId() {
+  try { return localStorage.getItem(STORAGE_KEY) } catch { return null } // private mode etc.
+}
+function storeId(id) {
+  try { localStorage.setItem(STORAGE_KEY, id) } catch { /* still works for this session */ }
+}
+function applyMods(data) {
+  modded.value = new Set(data.modded)
+  outdated.value = data.outdated
+}
+function notify(text, type = 'error', retry = null) {
+  notice.value = { text, type, retry, id: Date.now() }
+}
+
+// ---- derived --------------------------------------------------------------------------------
+const outdatedSlugs = computed(() => new Set(outdated.value.map((o) => o.slug)))
+
+function statusOf(slug) {
+  if (modded.value.has(slug)) return 'checked'
+  if (outdatedSlugs.value.has(slug)) return 'outdated'
+  return 'unchecked'
+}
+
+const serverFilterActive = computed(() => !!(filters.set || (filters.slot && filters.primary) || filters.faction || filters.tag))
+
+/** Rows after server filters (set/slot/primary/faction/tag) + client filters (name, status). */
+const rows = computed(() => {
+  const base = serverFilterActive.value ? serverRows.value : allCharacters.value
+  const q = filters.search.trim().toLowerCase()
+  return base.filter((c) => {
+    if (q && !c.name.toLowerCase().includes(q)) return false
+    if (filters.status === 'modded') return statusOf(c.slug) !== 'unchecked'
+    if (filters.status === 'unmodded') return statusOf(c.slug) === 'unchecked'
+    return true
+  })
+})
+
+const stats = computed(() => {
+  const withBuild = allCharacters.value.filter((c) => c.hasBuild).length
+  const marked = modded.value.size + outdated.value.length
+  return {
+    total: allCharacters.value.length,
+    withBuild,
+    marked,
+    pct: withBuild ? Math.round((marked / withBuild) * 100) : 0,
+    outdated: outdated.value.length,
+  }
+})
+
+const factionOptions = computed(() => [...new Set(allCharacters.value.flatMap((c) => c.factions))].sort())
+const tagOptions = computed(() => [...new Set(allCharacters.value.flatMap((c) => c.tags))].sort())
+const primaryOptions = computed(() => (filters.slot ? VALID_PRIMARIES[filters.slot] : []))
+const activeFilterCount = computed(
+  () => [filters.set, filters.slot && filters.primary, filters.faction, filters.tag, filters.status !== 'all'].filter(Boolean).length,
+)
+
+// ---- server-side filtering ------------------------------------------------------------------
+let requestSeq = 0 // ignore responses that arrive after a newer request was sent
+
+/** Query params for the API. A slot without a primary filters nothing, so it isn't sent. */
+const serverParams = computed(() => {
+  const params = {}
+  if (filters.set) params.set = filters.set
+  if (filters.slot && filters.primary) Object.assign(params, { slot: filters.slot, primary: filters.primary })
+  if (filters.faction) params.faction = filters.faction
+  if (filters.tag) params.tag = filters.tag
+  return params
+})
+
+async function fetchFiltered() {
+  if (!serverFilterActive.value) return
+  const seq = ++requestSeq
+  rowsLoading.value = true
+  try {
+    const data = await api.getCharacters(serverParams.value)
+    if (seq === requestSeq) serverRows.value = data
+  } catch (err) {
+    if (seq === requestSeq) notify(`Search failed: ${api.errorMessage(err)}`, 'error', fetchFiltered)
+  } finally {
+    if (seq === requestSeq) rowsLoading.value = false
+  }
+}
+
+watch(() => filters.slot, (slot) => {
+  if (filters.primary && !(slot && VALID_PRIMARIES[slot].includes(filters.primary))) filters.primary = null
+})
+// Compare as a string so picking a slot (no primary yet) doesn't re-send the same query.
+watch(() => JSON.stringify(serverParams.value), () => {
+  fetchFiltered() // errors handled inside; never rejects
+})
+
+function clearFilters() {
+  Object.assign(filters, { search: '', status: 'all', set: null, slot: null, primary: null, faction: null, tag: null })
+}
+
+// ---- startup --------------------------------------------------------------------------------
+async function loadProfile() {
+  let id = readStoredId()
+  if (id) {
+    try {
+      applyMods(await api.getMods(id))
+      profileId.value = id
+      return
+    } catch (err) {
+      const s = api.statusOf(err)
+      if (s !== 404 && s !== 422) throw err // real failure: surface it
+      id = null // stored id unknown to the server: make a fresh profile
+    }
+  }
+  id = await api.createProfile()
+  storeId(id)
+  profileId.value = id
+  applyMods({ modded: [], outdated: [] })
+}
+
+async function start() {
+  phase.value = 'waking'
+  fatalError.value = ''
+  try {
+    await api.getHealth() // wakes Render if it was asleep
+    phase.value = 'loading'
+    const [chars, m] = await Promise.all([api.getCharacters(), api.getMeta(), loadProfile()])
+    allCharacters.value = chars
+    meta.value = m
+    phase.value = 'ready'
+    fetchFiltered()
+  } catch (err) {
+    fatalError.value = api.errorMessage(err)
+    phase.value = 'error'
+  }
+}
+
+// ---- actions --------------------------------------------------------------------------------
+/** Optimistic toggle: update the UI now, roll back + show an error if the server says no. */
+async function setModded(slug, name, wantModded) {
+  if (!profileId.value || pending.value.has(slug)) return
+  const before = { modded: new Set(modded.value), outdated: [...outdated.value] }
+  const nextModded = new Set(modded.value)
+  if (wantModded) nextModded.add(slug)
+  else nextModded.delete(slug)
+  modded.value = nextModded
+  outdated.value = outdated.value.filter((o) => o.slug !== slug)
+  pending.value = new Set(pending.value).add(slug)
+  try {
+    if (wantModded) await api.markModded(profileId.value, slug)
+    else await api.unmarkModded(profileId.value, slug)
+  } catch (err) {
+    modded.value = before.modded
+    outdated.value = before.outdated
+    notify(`Couldn't save ${name}. ${api.errorMessage(err)}`, 'error', () => setModded(slug, name, wantModded))
+  } finally {
+    const p = new Set(pending.value)
+    p.delete(slug)
+    pending.value = p
+  }
+}
+
+/** Switch to a profile code from another device. Returns true on success. */
+async function loadProfileCode(code) {
+  const id = code.trim().toLowerCase()
+  try {
+    applyMods(await api.getMods(id))
+    profileId.value = id
+    storeId(id)
+    notify('Checklist loaded from that code.', 'success')
+    return true
+  } catch (err) {
+    const s = api.statusOf(err)
+    notify(s === 404 || s === 422 ? "That code doesn't match any checklist." : api.errorMessage(err))
+    return false
+  }
+}
+
+async function copyProfileCode() {
+  try {
+    await navigator.clipboard.writeText(profileId.value)
+    notify('Profile code copied. Use it on another device to load this checklist.', 'success')
+  } catch {
+    notify("Couldn't copy automatically. Select the code and copy it manually.")
+  }
+}
+
+export function useTracker() {
+  return {
+    phase, fatalError, allCharacters, rows, rowsLoading, meta, profileId, outdated, pending, notice, filters,
+    stats, factionOptions, tagOptions, primaryOptions, activeFilterCount,
+    statusOf, start, setModded, clearFilters, loadProfileCode, copyProfileCode, notify,
+  }
+}

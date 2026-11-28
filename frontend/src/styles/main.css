@@ -1,0 +1,80 @@
+/* Design tokens from the Figma "Foundations" board, plus app-wide styles. */
+:root {
+  --c-bg: #070b14;
+  --c-surface: #0d1524;
+  --c-raised: #132036;
+  --c-border: #1f2d47;
+  --c-border-strong: #2e4266;
+  --c-text: #e6f1ff;
+  --c-text-2: #93a6c4;
+  --c-muted: #5a6c88;
+  --c-primary: #22d3ee;
+  --c-primary-strong: #67e8f9;
+  --c-updated: #f5b841;
+  --c-error: #f87171;
+  --glow-primary: 0 0 18px rgba(34, 211, 238, 0.35);
+  --glow-updated: 0 0 18px rgba(245, 184, 65, 0.3);
+  --shadow-panel: 0 12px 32px -8px rgba(0, 0, 0, 0.45);
+
+  --font-display: 'Orbitron', sans-serif;
+  --font-label: 'Chakra Petch', sans-serif;
+  --font-body: 'Inter', system-ui, sans-serif;
+}
+
+html,
+body,
+.v-application {
+  font-family: var(--font-body);
+  background: var(--c-bg);
+  color: var(--c-text);
+}
+
+/* Soft holo glows behind everything (decorative, fixed so they don't scroll away). */
+.v-application {
+  background:
+    radial-gradient(60% 45% at 8% 0%, rgba(34, 211, 238, 0.12), transparent 70%),
+    radial-gradient(50% 40% at 95% 95%, rgba(129, 140, 248, 0.07), transparent 70%),
+    var(--c-bg) !important;
+  background-attachment: fixed !important;
+}
+
+/* Typography helpers (match Figma text styles) */
+.t-brand { font-family: var(--font-display); font-weight: 700; font-size: 20px; letter-spacing: 0.08em; text-transform: uppercase; line-height: 24px; }
+.t-h1 { font-family: var(--font-display); font-weight: 600; font-size: 28px; letter-spacing: 0.02em; line-height: 36px; }
+.t-stat { font-family: var(--font-display); font-weight: 700; font-size: 30px; line-height: 36px; }
+.t-label { font-family: var(--font-label); font-weight: 600; font-size: 12px; letter-spacing: 0.1em; text-transform: uppercase; line-height: 16px; }
+.t-small { font-size: 12px; line-height: 16px; }
+.text-2 { color: var(--c-text-2); }
+.text-muted { color: var(--c-muted); }
+.text-updated { color: var(--c-updated); }
+.text-primary-strong { color: var(--c-primary-strong); }
+
+/* Panels: the translucent bordered boxes used for filters, table, and cards */
+.panel {
+  background: rgba(13, 21, 36, 0.85);
+  border: 1px solid var(--c-border);
+  border-radius: 16px;
+  box-shadow: var(--shadow-panel);
+}
+
+/* Field label above each select (design puts labels outside the field) */
+.field-label { display: block; margin-bottom: 6px; color: var(--c-muted); }
+
+/* Buttons use the label font everywhere */
+.v-btn { font-family: var(--font-label); font-weight: 600; letter-spacing: 0.08em; }
+.v-btn.v-btn--variant-flat.bg-primary { box-shadow: var(--glow-primary); }
+
+/* Outlined fields: subtle border, cyan when focused */
+.v-field--variant-outlined .v-field__outline { --v-field-border-opacity: 1; color: var(--c-border); }
+.v-field--variant-outlined.v-field--focused .v-field__outline { color: var(--c-primary); }
+.v-field { background: var(--c-surface); border-radius: 10px !important; }
+.has-value .v-field--variant-outlined .v-field__outline { color: rgba(34, 211, 238, 0.7); }
+
+.v-tooltip > .v-overlay__content {
+  background: var(--c-raised) !important;
+  border: 1px solid var(--c-border-strong);
+  color: var(--c-text-2) !important;
+}
+
+/* Keyboard focus ring for custom controls */
+:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }
