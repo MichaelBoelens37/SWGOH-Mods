@@ -10,7 +10,7 @@ from uuid import UUID, uuid4
 from fastapi import APIRouter, Depends, HTTPException, Path, Response
 
 from backend.db import get_db
-from backend.schemas import Build, ModdedStamp, ModsResponse, Outdated, ProfileCreated
+from backend.schemas import Build, ModdedStamp, ModsResponse, Outdated, ProfileCreated, ProfileExists
 
 router = APIRouter(prefix="/api/profiles")
 
@@ -36,6 +36,15 @@ def create_profile(db=Depends(get_db)):
     pid = str(uuid4())                           # random, unguessable: works like a bearer token
     db.profiles.insert_one({"_id": pid, "createdAt": now(), "lastSeenAt": now(), "modded": {}})
     return ProfileCreated(id=pid)
+
+
+@router.get("/{profile_id}/exists", response_model=ProfileExists)
+def profile_exists(profile_id: str = Path(max_length=64), db=Depends(get_db)):
+    """Always 200. The frontend checks a stored or typed-in code with this before loading it,
+    because browsers log every 404 response as a red console error, and an unknown code is an
+    expected situation, not an error. (Malformed codes simply don't exist; the value is only ever
+    compared as a plain string, so it can't act as a Mongo operator.)"""
+    return ProfileExists(exists=db.profiles.count_documents({"_id": profile_id}, limit=1) > 0)
 
 
 @router.get("/{profile_id}/mods", response_model=ModsResponse)

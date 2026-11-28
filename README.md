@@ -4,7 +4,65 @@ Shows swgoh.gg's recommended mods for every Star Wars: Galaxy of Heroes characte
 
 **Live app: https://michaelboelens37.github.io/SWGOH-Mods/**
 
-Stack: Vue 3 + Vuetify (GitHub Pages) -> FastAPI (Render) -> MongoDB Atlas
+## Features
+
+- **Every character's recommended build:** mod sets plus the arrow / triangle / circle / cross primaries, with average speed, tags and factions.
+- **Search by mod:** filter by set, by slot + primary (e.g. Potency on cross), by faction and by role; name search is instant.
+- **Modded checklist:** check off characters you've modded. No account needed; your checklist is tied to an anonymous profile code you can copy to another device.
+- **Updated recommendations:** when a build changes after you modded a character, it moves to its own tab showing *old → new* with the differences highlighted. Mark it re-modded or dismiss it.
+- Works on phones (card layout + filter sheet) and shows a friendly screen while the free-tier server wakes up.
+
+## How it works
+
+```mermaid
+flowchart LR
+  subgraph Browser
+    UI["Vue 3 + Vuetify app<br/>(GitHub Pages)"]
+  end
+  UI -- "HTTPS / JSON" --> API["FastAPI<br/>(Render)"]
+  API -- pymongo --> DB[("MongoDB Atlas<br/>characters · profiles · meta")]
+  SRC["swgoh.gg scraper or<br/>spreadsheet export"] --> LOAD["load_to_db.py<br/>(change detection)"] --> DB
+  CRON["cron-job.org"] -. "pings /api/health every 10 min" .-> API
+```
+
+| Piece | Runs on | Job |
+|---|---|---|
+| `frontend/` | Your browser (static files on GitHub Pages) | UI, filters, optimistic checkboxes, remembers your profile code |
+| `backend/` | Render (Python) | Validates every request, queries Mongo, decides *modded* vs *outdated* |
+| MongoDB Atlas | Atlas free cluster | Characters (with build history), profiles, last-refresh info |
+| `scraper/` | GitHub Actions or locally | Gets recommendations, versions any build changes, loads them into Atlas |
+| `shared/` | Imported by backend **and** loader | One definition of slots, sets, primaries and what counts as a build change |
+
+**Version tracking.** Only the mod sets and the four primaries define a *build*. Each character has a `buildVersion` that
+goes up only when that build changes (speed or faction changes don't count), and the old build is kept in `history`.
+Your profile stores `{character: version you modded against}`. On every load the API compares the two: same version
+means *modded*, older means *updated recommendation*. The data refresh never has to touch anyone's profile.
+
+## API
+
+Base path `/api` (interactive docs at `/docs` on the backend).
+
+| Method | Path | What it does |
+|---|---|---|
+| GET | `/health` | Liveness check (no DB call) |
+| GET | `/meta` | When data was last refreshed + stats |
+| GET | `/characters?set=&slot=&primary=&faction=&tag=` | Active characters, filters AND together (400/422 on invalid input) |
+| POST | `/profiles` | Create an anonymous profile → `{id}` |
+| GET | `/profiles/{id}/exists` | `{exists: bool}`, always 200 |
+| GET | `/profiles/{id}/mods` | `{modded: [slug], outdated: [old→new builds]}` |
+| PUT | `/profiles/{id}/modded/{slug}` | Mark modded; the server stamps the current build version |
+| DELETE | `/profiles/{id}/modded/{slug}` | Unmark / dismiss (idempotent, 204) |
+
+## Project layout
+
+```
+frontend/   Vue 3 + Vuetify (Vite). src/composables/useTracker.js holds app state; src/components/ the UI
+backend/    FastAPI app: main.py, db.py, routes/, schemas.py, tests/
+shared/     mods.py: slots, valid sets/primaries, fingerprint() that defines a build
+scraper/    swgoh_scraper.py, load_to_db.py (versioning + abort guard), seed_from_xlsx.py, tests/
+.github/    deploy-frontend.yml (Pages), scrape.yml (data refresh)
+docs/       ARCHITECTURE.md, PLAN.md, RUBRIC.md
+```
 
 ## Run locally
 
@@ -28,7 +86,7 @@ Create two git-ignored env files:
 Never commit `.env`. `VITE_*` values are built into the public JavaScript, so never put secrets in them.
 
 ```bash
-# terminal 1: API on http://localhost:8000
+# terminal 1: API on http://localhost:8000 (docs at /docs)
 .venv/bin/uvicorn backend.main:app --reload
 ```
 
@@ -37,13 +95,18 @@ Never commit `.env`. `VITE_*` values are built into the public JavaScript, so ne
 npm --prefix frontend run dev
 ```
 
+All Python runs from the repo root as modules (`python -m scraper.load_to_db`, `backend.main:app`) so the
+`shared/` package is importable everywhere.
+
+## Tests
+
 ```bash
-# tests
 .venv/bin/python -m pytest
 ```
 
-All Python runs from the repo root as modules (`python -m scraper.load_to_db`, `backend.main:app`) so the
-`shared/` package is importable everywhere.
+61 tests: the build fingerprint rules, every row of the loader's change-detection table (including the abort
+guard and "speed changes are not a build change"), and every API route and error case. Tests use
+[mongomock](https://github.com/mongomock/mongomock), so they never touch Atlas.
 
 ## Deployment
 
@@ -86,30 +149,40 @@ to keep it awake (one always-on free service fits in Render's 750 free hours/mon
 Free M0 cluster, database `swgoh`. Network Access allows `0.0.0.0/0` because Render and GitHub Actions have no
 fixed IPs; the credentials in the connection string are the security boundary.
 
-### Data refresh (scraper → loader)
+### Data refresh
 
-`.github/workflows/scrape.yml` runs the scraper and loader on GitHub Actions (Actions → Weekly scrape →
-Run workflow). It needs the repo **secret** `MONGODB_URI`.
+**Current method: spreadsheet export.** swgoh.gg currently shows a Cloudflare challenge to all scripted
+traffic, so the scraper stops at the first 403 by design (it never tries to get past access controls). Until
+that changes, data is refreshed from an updated `SWGOH_MODS_Completed.xlsx`:
 
-**Status:** manual-only for now. swgoh.gg currently shows a Cloudflare challenge to all scripted traffic, so the
-scraper stops at the first 403 by design (it never tries to get past access controls). The current data was
-loaded from the last spreadsheet export (`scraper/seed_from_xlsx.py`). When access is restored, uncomment the
-`schedule` block in the workflow to run it every Monday.
+```bash
+.venv/bin/python -m scraper.seed_from_xlsx "path/to/SWGOH_MODS_Completed.xlsx" --out scraper/.work/seed_results.json
+.venv/bin/python -m scraper.load_to_db --input scraper/.work/seed_results.json --dry-run   # preview changes
+.venv/bin/python -m scraper.load_to_db --input scraper/.work/seed_results.json
+```
 
-Same two steps locally (from the repo root, with `MONGODB_URI` in `.env`):
+**Scraper (when swgoh.gg allows it):** `.github/workflows/scrape.yml` runs the scraper and loader on GitHub
+Actions (Actions → Weekly scrape → Run workflow; needs the repo **secret** `MONGODB_URI`). Uncomment its
+`schedule` block to run every Monday. Locally:
 
 ```bash
 .venv/bin/python -m scraper.swgoh_scraper --fresh --no-workbook
-.venv/bin/python -m scraper.load_to_db --dry-run   # preview what would change
 .venv/bin/python -m scraper.load_to_db
 ```
 
-The loader only bumps a character's `buildVersion` when its sets or the four primaries change, and writes
-nothing if more than 10% of characters failed to scrape.
+Either way, the loader only bumps a character's `buildVersion` when its sets or the four primaries change, and
+writes nothing if more than 10% of characters failed. The spreadsheet's character IDs are generated from names;
+before the first load from the real scraper, empty the `characters` collection so swgoh.gg's own IDs replace them.
 
-**First real scrape after the spreadsheet seed:** the seed's slugs were guessed from names, so empty the
-`characters` collection in Atlas first (Data Explorer → `swgoh.characters` → delete all documents), then load.
-After that, delete `scraper/seed_from_xlsx.py`.
+## Security notes
+
+- Secrets live only in `.env` (git-ignored), Render's environment settings and a GitHub Actions secret.
+- Every query and path parameter is validated (enums for set/slot/primary, a pattern for character IDs), and
+  Mongo filters are built only from validated plain strings, so `?set[$ne]=x`-style operator injection can't happen.
+- Database errors are logged on the server and returned as a generic 503; no stack traces reach the browser.
+- CORS only allows the GitHub Pages origin (and localhost for development).
+- No personal data is stored. Profile codes are random UUIDs; scraped text is rendered with Vue's auto-escaping
+  (no `v-html`).
 
 ## Credits
 

@@ -134,6 +134,7 @@ consecutive runs before bumping the version.
 | GET | `/api/meta` | — | `200 {"lastRunAt": "...", "stats": {...}}` | — |
 | GET | `/api/characters` | query: `set`, `slot`, `primary`, `faction`, `tag` (all optional) | `200 [Character]` sorted by name, only `active` | `422` invalid slot/set/primary for slot; `400` `primary` without `slot` |
 | POST | `/api/profiles` | — | `201 {"id": "uuid"}` | — |
+| GET | `/api/profiles/{id}/exists` | — | `200 {"exists": bool}`, always 200 so the frontend can check a stored/typed code without a red 404 in the console | — |
 | GET | `/api/profiles/{id}/mods` | — | `200 {"modded":[slug], "outdated":[Outdated]}` (also bumps `lastSeenAt`) | `404` unknown profile |
 | PUT | `/api/profiles/{id}/modded/{slug}` | no body | `200 {"slug":…, "version": n}` — server stamps current `buildVersion` | `404` profile/character; `409` character has no build |
 | DELETE | `/api/profiles/{id}/modded/{slug}` | — | `204` (idempotent; also how a user dismisses an outdated entry) | `404` profile |

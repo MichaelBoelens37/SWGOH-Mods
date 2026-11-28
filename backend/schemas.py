@@ -41,6 +41,10 @@ class ProfileCreated(BaseModel):
     id: str
 
 
+class ProfileExists(BaseModel):
+    exists: bool
+
+
 class Outdated(BaseModel):
     slug: str
     name: str

@@ -13,6 +13,8 @@ export const getHealth = () => api.get('/api/health').then((r) => r.data)
 export const getMeta = () => api.get('/api/meta').then((r) => r.data)
 export const getCharacters = (params = {}) => api.get('/api/characters', { params }).then((r) => r.data)
 export const createProfile = () => api.post('/api/profiles').then((r) => r.data.id)
+/** Always a 200 response (true/false), so checking an unknown code never logs a red 404. */
+export const profileExists = (profileId) => api.get(`/api/profiles/${enc(profileId)}/exists`).then((r) => r.data.exists)
 export const getMods = (profileId) => api.get(`/api/profiles/${enc(profileId)}/mods`).then((r) => r.data)
 export const markModded = (profileId, slug) =>
   api.put(`/api/profiles/${enc(profileId)}/modded/${enc(slug)}`).then((r) => r.data)

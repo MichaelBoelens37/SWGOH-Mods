@@ -217,6 +217,14 @@ def test_unknown_profile_is_404(client, method, path):
     assert r.status_code == 404 and r.json() == {"detail": "Profile not found"}
 
 
+def test_exists_is_always_200(client):
+    pid = new_profile(client)
+    assert client.get(f"/api/profiles/{pid}/exists").json() == {"exists": True}
+    assert client.get("/api/profiles/00000000-0000-4000-8000-000000000000/exists").json() == {"exists": False}
+    r = client.get("/api/profiles/not-a-uuid/exists")
+    assert r.status_code == 200 and r.json() == {"exists": False}
+
+
 def test_malformed_profile_id_is_422(client):
     assert client.get("/api/profiles/not-a-uuid/mods").status_code == 422
 

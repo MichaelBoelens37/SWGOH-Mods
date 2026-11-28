@@ -69,7 +69,7 @@ function removeChip(key) {
     </div>
     <div class="selects">
       <div v-for="f in fields" :key="f.key" class="field" :class="{ 'has-value': filters[f.key] }">
-        <label class="field-label t-label" :for="`filter-${f.key}`">{{ f.label }}</label>
+        <label :id="`filter-${f.key}-label`" class="field-label t-label" :for="`filter-${f.key}`">{{ f.label }}</label>
         <v-select
           :id="`filter-${f.key}`"
           v-model="filters[f.key]"
@@ -119,7 +119,7 @@ function removeChip(key) {
           <v-btn v-for="s in statusItems" :key="s.value" :value="s.value" size="small">{{ s.label }}</v-btn>
         </v-btn-toggle>
         <div v-for="f in fields" :key="f.key" class="mb-3" :class="{ 'has-value': filters[f.key] }">
-          <label class="field-label t-label" :for="`m-filter-${f.key}`">{{ f.label }}</label>
+          <label :id="`m-filter-${f.key}-label`" class="field-label t-label" :for="`m-filter-${f.key}`">{{ f.label }}</label>
           <v-select :id="`m-filter-${f.key}`" v-model="filters[f.key]" :items="f.items" :placeholder="f.placeholder" :disabled="f.disabled" persistent-placeholder clearable />
         </div>
         <v-btn block color="primary" variant="flat" class="mt-2" @click="sheet = false">Show {{ rows.length }} characters</v-btn>

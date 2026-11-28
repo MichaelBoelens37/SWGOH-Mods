@@ -53,7 +53,7 @@ async function submitCode() {
           </div>
           <v-divider class="my-4" />
           <div class="t-label text-2 mb-2">Load a code from another device</div>
-          <v-text-field v-model="code" placeholder="xxxxxxxx-xxxx-…" density="compact" class="mb-3" @keyup.enter="codeLooksValid && submitCode()" />
+          <v-text-field v-model="code" placeholder="xxxxxxxx-xxxx-…" aria-label="Profile code from another device" density="compact" class="mb-3" @keyup.enter="codeLooksValid && submitCode()" />
           <v-btn block color="primary" variant="flat" :disabled="!codeLooksValid" :loading="loading" @click="submitCode">Load checklist</v-btn>
         </div>
       </v-menu>

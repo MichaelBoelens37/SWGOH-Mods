@@ -125,20 +125,18 @@ function clearFilters() {
 }
 
 // ---- startup --------------------------------------------------------------------------------
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 async function loadProfile() {
   let id = readStoredId()
-  if (id) {
-    try {
-      applyMods(await api.getMods(id))
-      profileId.value = id
-      return
-    } catch (err) {
-      const s = api.statusOf(err)
-      if (s !== 404 && s !== 422) throw err // real failure: surface it
-      id = null // stored id unknown to the server: make a fresh profile
-    }
+  // Ask "does it exist?" first (always 200) instead of letting GET /mods answer 404,
+  // because every 4xx response shows up as a red error in the browser console.
+  if (id && UUID_RE.test(id) && (await api.profileExists(id))) {
+    applyMods(await api.getMods(id))
+    profileId.value = id
+    return
   }
-  id = await api.createProfile()
+  id = await api.createProfile() // first visit, or stored id unknown to the server
   storeId(id)
   profileId.value = id
   applyMods({ modded: [], outdated: [] })
@@ -190,14 +188,17 @@ async function setModded(slug, name, wantModded) {
 async function loadProfileCode(code) {
   const id = code.trim().toLowerCase()
   try {
+    if (!UUID_RE.test(id) || !(await api.profileExists(id))) {
+      notify("That code doesn't match any checklist.")
+      return false
+    }
     applyMods(await api.getMods(id))
     profileId.value = id
     storeId(id)
     notify('Checklist loaded from that code.', 'success')
     return true
   } catch (err) {
-    const s = api.statusOf(err)
-    notify(s === 404 || s === 422 ? "That code doesn't match any checklist." : api.errorMessage(err))
+    notify(api.errorMessage(err))
     return false
   }
 }
