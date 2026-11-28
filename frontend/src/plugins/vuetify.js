@@ -35,6 +35,7 @@ export default createVuetify({
   defaults: {
     VSelect: { variant: 'outlined', density: 'comfortable', hideDetails: true, color: 'primary', menuIcon: 'mdi-chevron-down' },
     VTextField: { variant: 'outlined', density: 'comfortable', hideDetails: true, color: 'primary' },
+    VAutocomplete: { variant: 'outlined', density: 'comfortable', hideDetails: true, color: 'primary', menuIcon: 'mdi-chevron-down' },
     VBtn: { rounded: 'lg' },
     VTooltip: { location: 'top' },
   },
