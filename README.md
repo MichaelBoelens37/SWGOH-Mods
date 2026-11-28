@@ -2,6 +2,8 @@
 
 Shows swgoh.gg's recommended mods for every Star Wars: Galaxy of Heroes character, lets you check off who you've modded, search by mod (e.g. "Health set, Cross, Potency primary"), and flags characters whose recommendation changed since you modded them.
 
+**Live app: https://michaelboelens37.github.io/SWGOH-Mods/**
+
 Stack: Vue 3 + Vuetify (GitHub Pages) -> FastAPI (Render) -> MongoDB Atlas
 
 ## Run locally
@@ -44,6 +46,17 @@ All Python runs from the repo root as modules (`python -m scraper.load_to_db`, `
 `shared/` package is importable everywhere.
 
 ## Deployment
+
+### Frontend (GitHub Pages)
+
+`.github/workflows/deploy-frontend.yml` builds `frontend/` and publishes `frontend/dist` to GitHub Pages on
+every push to `main` that touches `frontend/` (or manually: Actions → Deploy frontend → Run workflow).
+
+- Repo Settings → Pages → Source: **GitHub Actions**.
+- Repo variable `VITE_API_URL` (Settings → Secrets and variables → Actions → Variables) = the Render URL.
+  It is baked into the JavaScript at build time and is public by design; never put secrets in `VITE_*`.
+- `vite.config.js` sets `base: '/SWGOH-Mods/'` for builds because Pages serves the site under the repo name.
+- The Pages origin (`https://michaelboelens37.github.io`) must be in the backend's `ALLOWED_ORIGINS`.
 
 ### Backend (Render web service)
 
