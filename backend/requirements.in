@@ -1,0 +1,5 @@
+# What the API needs at runtime. Edit THIS file, then regenerate the lock (see README "Dependencies").
+fastapi
+uvicorn[standard]
+pymongo
+python-dotenv

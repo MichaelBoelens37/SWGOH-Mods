@@ -37,8 +37,8 @@ Prereqs: Python 3.11+, Node 20+.
 ```bash
 # one-time setup (from the repo root)
 python3 -m venv .venv
-.venv/bin/pip install -r backend/requirements.txt -r scraper/requirements.txt
-npm --prefix frontend install
+.venv/bin/pip install --require-hashes -r backend/requirements.txt -r backend/requirements-dev.txt -r scraper/requirements.txt
+npm --prefix frontend ci
 ```
 
 Create two git-ignored env files:
@@ -70,10 +70,26 @@ All Python runs from the repo root as modules (`python -m scraper.load_to_db`, `
 .venv/bin/python -m pytest
 ```
 
-110 tests: the build fingerprint rules, every row of the loader's change-detection table (including the abort
+129 tests: the build fingerprint rules, every row of the loader's change-detection table (including the abort
 guard and "speed changes are not a build change"), every API route and error case (including squad validation,
-priority order, and one profile not being able to edit another's squads), and the mod advisor's matching, quality
-rating and advice rules. Tests use [mongomock](https://github.com/mongomock/mongomock), so they never touch Atlas.
+priority order, and one profile not being able to edit another's squads), the mod advisor's matching, quality
+rating and advice rules, and the rate limits and security headers. Tests use
+[mongomock](https://github.com/mongomock/mongomock), so they never touch Atlas.
+
+## Dependencies
+
+Python dependencies are pinned with hashes, so a tampered or swapped package fails the install instead of
+running. Edit the short `requirements.in` files, then regenerate the locks with
+[pip-tools](https://pip-tools.readthedocs.io):
+
+```bash
+pip-compile --generate-hashes --allow-unsafe --strip-extras backend/requirements.in
+pip-compile --generate-hashes --allow-unsafe --strip-extras backend/requirements-dev.in
+pip-compile --generate-hashes --allow-unsafe --strip-extras scraper/requirements.in
+```
+
+Test tools live in `backend/requirements-dev.txt` and are never installed on Render. Dependabot opens weekly
+pull requests for Python, npm and GitHub Actions updates (the Actions are pinned to exact commit SHAs).
 
 ## Data refresh
 

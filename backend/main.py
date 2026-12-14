@@ -9,14 +9,23 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from pymongo.errors import PyMongoError
+from starlette.middleware.base import BaseHTTPMiddleware
 
 from backend.config import ALLOWED_ORIGINS
 from backend.db import lifespan
 from backend.routes import advisor, characters, profiles, squads
+from backend.security import RateLimits, SlidingWindow, make_rate_limit_middleware, security_headers
 
 log = logging.getLogger("api")
 
 app = FastAPI(title="SWGOH Mod Tracker API", version="0.2.0", lifespan=lifespan)
+
+# Middleware runs outermost-last-added: CORS -> security headers -> rate limit -> routes.
+# Rate limiting sits INSIDE CORS on purpose, so a 429 still carries CORS headers and the browser can
+# read it (otherwise it would surface as a confusing CORS error).
+app.state.limiter = SlidingWindow()
+app.add_middleware(BaseHTTPMiddleware, dispatch=make_rate_limit_middleware(app.state.limiter, RateLimits()))
+app.add_middleware(BaseHTTPMiddleware, dispatch=security_headers)
 
 # CORS: the frontend (localhost:5173 or github.io) is a different *origin* than this API
 # (localhost:8000 or onrender.com). Browsers block JS from reading cross-origin responses unless

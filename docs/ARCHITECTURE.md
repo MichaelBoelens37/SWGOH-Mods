@@ -219,6 +219,26 @@ Single page (no router needed; if one is added, use hash history — GitHub Page
   filters only from validated values.
 - Frontend renders text with Vue interpolation (auto-escaped); no `v-html` on scraped data.
 
+**Hardening pass (2026-12, `backend/security.py`):**
+- **Rate limits (availability):** in-memory sliding window, keyed by client IP (first `X-Forwarded-For`
+  entry). Profile creation 10/hour per client **and 200/hour app-wide** (the global cap can't be bypassed by
+  forging headers and is what protects the 512 MB cluster); other writes 120/min, reads 600/min per client;
+  `/api/health` and CORS preflights are exempt. Over-limit requests get `429` + `Retry-After`. The limiter
+  sits inside CORS so the browser can read the 429. Memory is bounded (10k keys, LRU eviction).
+- **API headers:** `X-Content-Type-Options: nosniff`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`,
+  HSTS, a deny-all CSP on `/api/*` JSON, and `Cache-Control: no-store` on profile responses.
+- **Site CSP** (`<meta>`, production builds only, from `vite.config.js`): scripts/fonts/images only from the
+  site itself, network calls only to the API origin from `VITE_API_URL`; inline styles allowed for Vuetify's
+  theme, inline scripts blocked.
+- **Supply chain:** hash-pinned Python locks (`pip-compile --generate-hashes`), dev/test tools not installed
+  in production, `npm ci` from the lockfile, GitHub Actions pinned to commit SHAs, Dependabot weekly PRs.
+
+Residual risks (accepted): `X-Forwarded-For` can be forged, so per-client limits are best-effort (the global
+cap still holds); limits reset when Render restarts the process and wouldn't be shared across multiple
+instances; a profile code works like a password, so anyone who has one can edit that checklist; Atlas allows
+`0.0.0.0/0`, so the connection-string credentials are the boundary; Swagger UI at `/docs` loads its scripts
+from a CDN, so `/docs` has no CSP.
+
 ## 9. Stretch goals (only after the core is deployed and rubric-checked)
 
 1. **My Teams:** user saves named squads (lists of slugs) in their profile; view shows unmodded/outdated members

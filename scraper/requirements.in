@@ -1,0 +1,7 @@
+# What the scraper + loader need. Shared packages follow the backend lock so both install together.
+-c ../backend/requirements.txt
+requests
+beautifulsoup4
+openpyxl
+pymongo
+python-dotenv

@@ -1,0 +1,32 @@
+# Dependabot opens pull requests when a pinned dependency has an update or a known vulnerability.
+# Nothing updates silently: every bump arrives as a PR you review, and CI/your tests run on it.
+# Python: Dependabot understands pip-compile, so it updates requirements.in AND regenerates the hashed lock.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: /backend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      backend-python: { patterns: ["*"] }
+
+  - package-ecosystem: pip
+    directory: /scraper
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      scraper-python: { patterns: ["*"] }
+
+  - package-ecosystem: npm
+    directory: /frontend
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 5
+    groups:
+      frontend-npm: { patterns: ["*"] }
+
+  # Keeps the commit-SHA pins in .github/workflows/*.yml current (the "# vX" comment is updated too).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      github-actions: { patterns: ["*"] }
