@@ -1,0 +1,5 @@
+# Test-only tools (never installed on Render). Versions stay consistent with the runtime lock.
+-c requirements.txt
+pytest
+httpx
+mongomock
