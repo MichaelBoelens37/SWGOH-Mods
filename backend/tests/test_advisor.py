@@ -73,8 +73,15 @@ def test_rate_mod(mod, label):
     assert advisor.rate_mod(mod)["label"] == label
 
 
+def test_rating_says_when_it_is_a_guess():
+    assert advisor.rate_mod({**CROSS, "dots": 5, "color": "gold", "speed": 12})["estimated"] is False
+    assert advisor.rate_mod({**CROSS, "dots": 5, "color": "gold"})["estimated"] is True          # no Speed given
+    assert advisor.rate_mod({"set": "Speed", "slot": "arrow", "primary": "Speed", "dots": 5, "color": "gold"})["estimated"] is False
+    assert "guess" in advisor.quality_reason(CROSS, advisor.rate_mod(CROSS))
+
+
 def test_describe_mod():
-    assert advisor.describe_mod({**CROSS, "dots": 5, "color": "gold"}) == "5-dot gold Speed cross (Potency)"
+    assert advisor.describe_mod({**CROSS, "dots": 5, "color": "gold"}) == "Speed cross with a Potency primary"
     assert advisor.describe_mod({"set": "Health", "slot": "square", "primary": "Offense"}) == "Health square"
 
 
@@ -84,13 +91,20 @@ def test_equip_highest_priority_member_who_needs_it():
     mod = {**CROSS, "dots": 5, "color": "gold", "speed": 14}
     a = advisor.write_advice(mod, cands({"piett": 1}), [])
     assert a["verdict"] == "equip" and a["pick"] == "vader" and a["headline"] == "Put it on Darth Vader."
-    assert "Empire, your #1 priority squad" in a["reasons"][0]
+    assert a["reasons"][0] == "Darth Vader hasn't been modded yet, and Empire is your #1 priority squad."
     assert a["reasons"][-1] == "Next in line: Captain Rex (Rebels, #2)."   # piett is already modded
+    assert not any("Higher up your list" in r for r in a["reasons"])     # nobody was skipped
+
+
+def test_equip_explains_skipped_higher_priority_members():
+    a = advisor.write_advice({**CROSS, "dots": 5, "color": "gold", "speed": 14}, cands({"vader": 2, "piett": 1}), [])
+    assert a["pick"] == "rex"
+    assert "Higher up your list, Darth Vader and Admiral Piett already have their mods." in a["reasons"]
 
 
 def test_outdated_pick_explains_rebuild():
     a = advisor.write_advice({**CROSS, "dots": 5}, cands({"vader": 1}), [])
-    assert a["pick"] == "vader" and "changed since you modded" in a["reasons"][1]
+    assert a["pick"] == "vader" and "changed since you modded" in a["reasons"][0]
 
 
 def test_weak_mod_is_a_placeholder():
@@ -116,13 +130,26 @@ def test_everyone_modded_weak_mod_means_sell():
     assert a["verdict"] == "sell" and a["pick"] == ""
 
 
-def test_no_squad_uses_it_mentions_others_then_sell():
+def test_no_squad_uses_it_but_others_could_means_keep():
     tenacity = {"set": "Tenacity", "slot": "cross", "primary": "Tenacity", "dots": 5, "color": "gold"}
     a = advisor.write_advice(tenacity, [], [{"slug": "x", "name": "Hoth Rebel Scout"}])
-    assert a["verdict"] == "sell" and "Hoth Rebel Scout" in a["reasons"][1]
+    assert a["verdict"] == "keep" and a["pick"] == "" and "Hoth Rebel Scout" in a["reasons"][1]
     # A weak mod isn't worth keeping for characters outside your squads, so they aren't mentioned.
-    assert advisor.write_advice({**tenacity, "dots": 2, "color": "grey", "speed": 0}, [], [{"slug": "x", "name": "Hoth"}])["reasons"] == [
-        "None of your squads' recommended builds use a 2-dot grey Tenacity cross (Tenacity)."]
+    weak = advisor.write_advice({**tenacity, "dots": 2, "color": "grey", "speed": 0}, [], [{"slug": "x", "name": "Hoth"}])
+    assert weak["verdict"] == "sell" and weak["reasons"] == [
+        "None of your squads' builds use a Tenacity cross with a Tenacity primary.",
+        "It has no Speed secondary, so it rates as weak."]
+
+
+def test_nobody_anywhere_means_sell():
+    assert advisor.write_advice({**CROSS, "dots": 6, "color": "gold", "speed": 20}, [], [])["verdict"] == "sell"
+
+
+def test_long_name_lists_are_shortened():
+    people = [{"name": n} for n in "ABCDE"]
+    assert advisor.name_list(people) == "A, B, C and 2 more"
+    assert advisor.name_list(people[:3]) == "A, B and C"
+    assert advisor.name_list(people[:1]) == "A"
 
 
 # --- endpoint -----------------------------------------------------------------------------------

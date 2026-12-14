@@ -27,7 +27,7 @@ export const updateSquad = (profileId, id, squad) => api.put(squadsUrl(profileId
 export const deleteSquad = (profileId, id) => api.delete(squadsUrl(profileId, id))
 export const reorderSquads = (profileId, ids) => api.put(squadsUrl(profileId, 'order'), { ids }).then((r) => r.data)
 
-/** Ask the mod advisor. Can take a few seconds (one Claude call on the server). */
+/** Ask the mod advisor (built-in rules on the server: instant, no external AI). */
 export const askAdvisor = (profileId, mod) =>
   api.post(`/api/profiles/${enc(profileId)}/advisor`, mod).then((r) => r.data)
 

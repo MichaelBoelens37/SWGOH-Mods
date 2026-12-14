@@ -123,10 +123,11 @@ class OtherCharacter(BaseModel):
 class ModQuality(BaseModel):
     score: int  # 0-100
     label: Literal["excellent", "good", "decent", "weak"]
+    estimated: bool  # True when dots, color or Speed was left out and we guessed
 
 
 class Advice(BaseModel):
-    verdict: Literal["equip", "compare", "sell"]
+    verdict: Literal["equip", "compare", "keep", "sell"]
     pick: str  # slug of a candidate, or "" when nobody should get it
     headline: str
     reasons: list[str]

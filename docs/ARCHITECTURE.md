@@ -156,8 +156,9 @@ response as the main table, so squads need no extra versioning logic.
 recommended builds - same set, and the same primary for the four variable slots; square/diamond primaries are
 fixed - in squad-priority order. It rates the mod 0-100 from dots, color and Speed secondary (a Speed-primary
 arrow counts as fast), then writes the advice: **equip** on the highest-priority member who needs it (a weak mod
-is a placeholder), **compare** if everyone who uses it is already modded, or **sell** if it's weak and nobody needs
-it or no squad uses it at all.
+is a placeholder), **compare** if everyone who uses it is already modded, **keep** if no squad uses it but other
+characters could and it isn't weak, or **sell** otherwise. The rating is flagged `estimated` when dots, color or
+Speed were left out, and the reasons name any higher-priority members that were skipped because they're modded.
 
 Search semantics: all filters AND together. `set=Health` → `{"sets": "Health"}` (array contains).
 `slot=cross&primary=Potency` → `{"primaries.cross": "Potency"}`. `faction`/`tag` → array contains.
@@ -222,5 +223,5 @@ Single page (no router needed; if one is added, use hash history — GitHub Page
 
 1. **My Teams:** user saves named squads (lists of slugs) in their profile; view shows unmodded/outdated members
    with their recommended mods — answers "who should I mod next" without AI.
-2. **AI advisor:** LLM call made from the backend only (API key in Render env), grounded on the user's teams +
-   recommendations. Earns no rubric points; portfolio only.
+2. **AI advisor:** built as the rule-based advisor above instead (decided 2026-12-14: free, instant, testable).
+   An LLM layer could later explain its results, but only from the backend with a key in Render env and spend caps.

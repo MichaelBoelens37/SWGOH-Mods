@@ -3,7 +3,7 @@
 1. Matching: given a mod someone owns (set + slot + primary), find which of their squad members'
    recommended builds want exactly that mod, in squad-priority order.
 2. Quality: score the mod from its dots, color and Speed secondary.
-3. Advice: combine both into a verdict (equip / compare / sell), a pick, and a short explanation.
+3. Advice: combine both into a verdict (equip / compare / keep / sell), a pick, and a short explanation.
 """
 from __future__ import annotations
 
@@ -91,33 +91,54 @@ def speed_points(speed: int | None) -> int:
 
 
 def rate_mod(mod: dict) -> dict:
-    """{score: 0-100, label} from dots, color and Speed secondary.
-    A Speed-primary arrow can't roll a Speed secondary, and its primary IS the speed, so it scores as fast."""
+    """{score: 0-100, label, estimated} from dots, color and Speed secondary.
+    A Speed-primary arrow can't roll a Speed secondary, and its primary IS the speed, so it scores as fast.
+    `estimated` is True when the player left out something the score depends on (we used a neutral guess)."""
     dots = DOT_POINTS.get(mod.get("dots"), UNKNOWN_DOTS)
     color = COLOR_POINTS.get(mod.get("color"), UNKNOWN_COLOR)
-    speed_arrow = mod.get("slot") == "arrow" and mod.get("primary") == "Speed"
+    speed_arrow = is_speed_arrow(mod)
     speed = 35 if speed_arrow else speed_points(mod.get("speed"))
     score = dots + color + speed
     label = "excellent" if score >= 75 else "good" if score >= 55 else "decent" if score >= 35 else "weak"
-    return {"score": score, "label": label}
+    estimated = mod.get("dots") is None or mod.get("color") is None or (mod.get("speed") is None and not speed_arrow)
+    return {"score": score, "label": label, "estimated": estimated}
 
 
-def speed_phrase(mod: dict) -> str:
-    if mod.get("slot") == "arrow" and mod.get("primary") == "Speed":
-        return "a Speed arrow, which is always in demand"
+def is_speed_arrow(mod: dict) -> bool:
+    return mod.get("slot") == "arrow" and mod.get("primary") == "Speed"
+
+
+def quality_reason(mod: dict, quality: dict) -> str:
+    """One sentence on why the mod rates the way it does, led by Speed (the stat that matters most)."""
+    label = quality["label"]
+    if is_speed_arrow(mod):
+        return f"It's a Speed arrow, which is always in demand, so it rates as {label}."
     s = mod.get("speed")
     if s is None:
-        return "an unknown Speed secondary"
+        return f"It rates as {label}, but that's a guess until you add its Speed secondary."
     if s == 0:
-        return "no Speed secondary"
-    return f"+{s} Speed" + (" (excellent)" if s >= 20 else " (great)" if s >= 15 else " (solid)" if s >= 10 else " (low)")
+        return f"It has no Speed secondary, so it rates as {label}."
+    grade = "excellent" if s >= 20 else "great" if s >= 15 else "solid" if s >= 10 else "low"
+    return f"It has +{s} Speed ({grade}), so it rates as {label}."
 
 
 def describe_mod(mod: dict) -> str:
-    """'5-dot gold Speed cross (Potency)' - whatever the player told us."""
-    parts = [f"{mod['dots']}-dot" if mod.get("dots") else "", mod.get("color") or "", mod["set"], mod["slot"]]
-    primary = "" if mod["slot"] in ("square", "diamond") else f" ({mod['primary']})"
-    return " ".join(p for p in parts if p) + primary
+    """'Speed cross with a Potency primary', or 'Health square' (square/diamond primaries are fixed)."""
+    base = f"{mod['set']} {mod['slot']}"
+    return base if mod["slot"] in ("square", "diamond") else f"{base} with a {mod['primary']} primary"
+
+
+def article(word: str) -> str:
+    return "an" if word[:1].lower() in "aeiou" else "a"
+
+
+def name_list(people: list[dict], limit: int = 3) -> str:
+    """'A', 'A and B', 'A, B and C', 'A, B, C and 2 more'."""
+    names = [p["name"] for p in people[:limit]]
+    more = len(people) - limit
+    if more > 0:
+        return ", ".join(names) + f" and {more} more"
+    return names[0] if len(names) == 1 else ", ".join(names[:-1]) + " and " + names[-1]
 
 
 # ---- advice ---------------------------------------------------------------------------------------
@@ -132,53 +153,55 @@ def quality_tip(mod: dict, quality: dict) -> str:
 
 
 def write_advice(mod: dict, candidates: list[dict], others: list[dict]) -> dict:
-    """Turn the matches and the mod's quality into {verdict, pick, headline, reasons, tip, quality}."""
+    """Turn the matches and the mod's quality into {verdict, pick, headline, reasons, tip, quality}.
+    Verdicts: equip (a squad member needs it), compare (they're all modded; might be an upgrade),
+    keep (no squad uses it, but other characters could), sell (nobody worth it)."""
     quality = rate_mod(mod)
-    what = describe_mod(mod)
+    weak = quality["label"] == "weak"
     pick_slug = suggested_pick(candidates)
 
     if pick_slug:  # someone in a squad still needs it -> equip
-        pick = next(c for c in candidates if c["slug"] == pick_slug)
-        placeholder = quality["label"] == "weak"
-        headline = f"Put it on {pick['name']}" + (" for now." if placeholder else ".")
-        reasons = [
-            f"{pick['name']} is in {pick['squad']}, your #{pick['squadRank']} priority squad.",
-            (f"{pick['name']}'s recommended build changed since you modded them, so they need a re-mod."
-             if pick["status"] == OUTDATED else
-             f"Their recommended build uses the {mod['set']} set" +
-             ("." if mod["slot"] in ("square", "diamond") else f" with a {mod['primary']} {mod['slot']}.")),
-            f"Your mod has {speed_phrase(mod)}, so it rates as {quality['label']}.",
-        ]
-        waiting = [c for c in candidates if c["slug"] != pick_slug and c["status"] != MODDED]
+        i = next(i for i, c in enumerate(candidates) if c["slug"] == pick_slug)
+        pick, skipped = candidates[i], candidates[:i]          # everyone ahead of the pick is already modded
+        why = ("'s recommended build changed since you modded them" if pick["status"] == OUTDATED
+               else " hasn't been modded yet")
+        build = f"Their build calls for the {mod['set']} set" + (
+            "." if mod["slot"] in ("square", "diamond") else f" and a {mod['primary']} {mod['slot']}.")
+        reasons = [f"{pick['name']}{why}, and {pick['squad']} is your #{pick['squadRank']} priority squad.", build]
+        if skipped:
+            reasons.append(f"Higher up your list, {name_list(skipped)} already "
+                           f"{'has' if len(skipped) == 1 else 'have'} their mods.")
+        reasons.append(quality_reason(mod, quality))
+        waiting = [c for c in candidates[i + 1:] if c["status"] != MODDED]
         if waiting:
             nxt = waiting[0]
             reasons.append(f"Next in line: {nxt['name']} ({nxt['squad']}, #{nxt['squadRank']}).")
-        return {"verdict": "equip", "pick": pick_slug, "headline": headline, "reasons": reasons,
-                "tip": quality_tip(mod, quality), "quality": quality}
+        return {"verdict": "equip", "pick": pick_slug,
+                "headline": f"Put it on {pick['name']}" + (" for now." if weak else "."),
+                "reasons": reasons, "tip": quality_tip(mod, quality), "quality": quality}
 
-    if candidates:  # everyone who could use it is already modded
+    if candidates:  # everyone in a squad who could use it is already modded
         top = candidates[0]
-        names = ", ".join(c["name"] for c in candidates[:3]) + ("…" if len(candidates) > 3 else "")
-        if quality["label"] == "weak":
+        done = f"Everyone in your squads who uses it is already modded ({name_list(candidates)})."
+        if weak:
             return {"verdict": "sell", "pick": "", "headline": "Sell it.",
-                    "reasons": [f"Everyone in your squads who uses it is already modded ({names}).",
-                                f"It rates as weak ({speed_phrase(mod)}), so it's unlikely to beat what they wear."],
+                    "reasons": [done, quality_reason(mod, quality) + " It's unlikely to beat what they wear."],
                     "tip": "Selling weak mods frees up inventory space and credits.", "quality": quality}
         return {"verdict": "compare", "pick": top["slug"],
                 "headline": f"Compare it with the {mod['slot']} {top['name']} is wearing.",
-                "reasons": [f"Everyone in your squads who uses it is already modded ({names}).",
-                            f"It rates as {quality['label']} ({speed_phrase(mod)}), so it might be an upgrade.",
+                "reasons": [done, quality_reason(mod, quality) + " It could still be an upgrade.",
                             f"Start with {top['name']}: {top['squad']} is your #{top['squadRank']} priority squad."],
                 "tip": "Compare Speed first: if this mod's Speed is higher, swap it in; if not, sell it.",
                 "quality": quality}
 
     # nobody in any squad uses it
-    article = "an" if what[0].lower() in "aeiou" else "a"
-    reasons = [f"None of your squads' recommended builds use {article} {what}."]
-    if others and quality["label"] != "weak":
-        reasons.append("Outside your squads it would fit " + ", ".join(o["name"] for o in others[:3]) + ".")
-        tip = "Keep it if you plan to build one of them; otherwise sell it."
-    else:
-        tip = "Selling it frees up inventory space and credits."
-    return {"verdict": "sell", "pick": "", "headline": "Your squads don't need it.", "reasons": reasons,
-            "tip": tip, "quality": quality}
+    what = describe_mod(mod)
+    none = f"None of your squads' builds use {article(what)} {what}."
+    if others and not weak:
+        return {"verdict": "keep", "pick": "", "headline": "Keep it for later.",
+                "reasons": [none, f"Outside your squads it fits {name_list(others)}."],
+                "tip": f"If you don't plan to build {'any of them' if len(others) > 1 else others[0]['name']} soon, "
+                       "sell it to free up space.", "quality": quality}
+    reasons = [none] + ([quality_reason(mod, quality)] if weak else [])
+    return {"verdict": "sell", "pick": "", "headline": "Sell it.", "reasons": reasons,
+            "tip": "Selling it frees up inventory space and credits.", "quality": quality}

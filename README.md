@@ -11,7 +11,7 @@ Shows recommended mods for every Star Wars: Galaxy of Heroes character based on 
 - **Modded checklist:** check off characters you've modded. No account needed; your checklist is tied to an anonymous profile code you can copy to another device.
 - **Updated recommendations:** when a build changes after you modded a character, it moves to its own tab showing *old → new* with the differences highlighted. Mark it re-modded or dismiss it.
 - **Squads:** save lineups of up to 5 characters and see each squad's progress plus exactly which mods every member still needs. Rank squads by priority (#1 = most important).
-- **Mod advisor:** describe a mod you own and it tells you who in your squads should get it (highest priority first), or whether to compare it with what they already wear, or sell it.
+- **Mod advisor:** describe a mod you own and it tells you who in your squads should get it (highest priority first), or whether to compare it with what they already wear, keep it for later, or sell it.
 - Works on phones (card layout + filter sheet) and shows a friendly screen while the free-tier server wakes up.
 
 **Version tracking.** Only the mod sets and the four primaries define a *build*. Each character has a `buildVersion` that
